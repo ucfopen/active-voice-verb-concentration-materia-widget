@@ -9,6 +9,7 @@ interface CardProps {
 	matchNumber?: number
 	mismatch?: boolean
 	onReveal?: () => void
+	onDetailsOpenChange?: (open: boolean) => void
 }
 
 export default function Card({
@@ -20,6 +21,7 @@ export default function Card({
 	matchNumber,
 	mismatch = false,
 	onReveal,
+	onDetailsOpenChange,
 }: CardProps) {
 	const [hasOverflow, setHasOverflow] = useState(false)
 	const cardRef = useRef<HTMLDivElement>(null)
@@ -45,10 +47,12 @@ export default function Card({
 			? focused
 			: null
 		dialog.showModal()
+		onDetailsOpenChange?.(true)
 		return true
 	}
 
 	function handleClose() {
+		onDetailsOpenChange?.(false)
 		const target = returnFocusRef.current
 		returnFocusRef.current = null
 		if (target?.isConnected) {

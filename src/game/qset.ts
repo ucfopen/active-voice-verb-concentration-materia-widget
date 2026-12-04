@@ -3,25 +3,33 @@ export const DEFAULT_GAME_TITLE = 'My concentration game'
 const LEGACY_QSET_FORMAT = 'concentration-pairs-v1'
 const QSET_FORMAT = 'concentration-pairs-v2'
 export const QSET_VERSION = 2
+export const MIN_MISMATCH_SECONDS = 1
+export const MAX_MISMATCH_SECONDS = 10
+export const DEFAULT_MISMATCH_SECONDS = 3
 
 export interface GameSettings {
 	showTimer: boolean
+	// Null preserves the original behavior: hide when another card is selected.
+	mismatchHideSeconds: number | null
 }
 
-export const DEFAULT_SETTINGS: GameSettings = { showTimer: true }
+export const DEFAULT_SETTINGS: GameSettings = { showTimer: true, mismatchHideSeconds: null }
 
 export function isSupportedQsetVersion(version: unknown): boolean {
 	return version === 1 || version === '1' || version === QSET_VERSION || version === String(QSET_VERSION)
 }
 
-/** Old and empty question sets keep the original visible timer. */
+/** Old and empty question sets keep the original game behavior. */
 export function parseSettings(qset: Materia.Qset): GameSettings | null {
 	if (qset && typeof qset === 'object' && !Array.isArray(qset) && Object.keys(qset).length === 0) {
 		return { ...DEFAULT_SETTINGS }
 	}
 	if (qset?.options?.format === LEGACY_QSET_FORMAT) return { ...DEFAULT_SETTINGS }
 	if (qset?.options?.format !== QSET_FORMAT || typeof qset.options.settings?.showTimer !== 'boolean') return null
-	return { showTimer: qset.options.settings.showTimer }
+	const mismatchHideSeconds = qset.options.settings.mismatchHideSeconds ?? null
+	if (mismatchHideSeconds !== null && (!Number.isInteger(mismatchHideSeconds) ||
+		mismatchHideSeconds < MIN_MISMATCH_SECONDS || mismatchHideSeconds > MAX_MISMATCH_SECONDS)) return null
+	return { showTimer: qset.options.settings.showTimer, mismatchHideSeconds }
 }
 
 export function getGameTitle(qset: Materia.Qset | null | undefined, instanceTitle: unknown): string {

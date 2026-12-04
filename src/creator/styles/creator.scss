@@ -129,26 +129,117 @@ body {
 	font-size: 1.125rem;
 }
 
-.setting-checkbox {
+.mismatch-setting {
+	margin: spacing.$base 0 0;
+	min-width: 0;
+}
+
+.setting-toggle {
 	display: flex;
 	align-items: flex-start;
 	gap: spacing.$sm;
 }
 
-.setting-checkbox input {
-	width: 1.25rem;
-	height: 1.25rem;
-	margin: 0.15rem 0 0;
+.setting-toggle input {
+	appearance: none;
+	width: 2.75rem;
+	height: 1.5rem;
+	margin: 0.1rem 0 0;
 	flex: 0 0 auto;
+	border: 2px solid colors.$border;
+	border-radius: 1rem;
+	background-color: #fff;
+	cursor: pointer;
 }
 
-.setting-checkbox label {
+.setting-toggle input::before {
+	content: '';
+	display: block;
+	width: 1rem;
+	height: 1rem;
+	margin: 0.125rem;
+	border-radius: 50%;
+	background-color: colors.$border;
+}
+
+.setting-toggle input:checked {
+	border-color: colors.$primary;
+	background-color: colors.$primary;
+}
+
+.setting-toggle input:checked::before {
+	transform: translateX(1.25rem);
+	background-color: #fff;
+}
+
+.setting-toggle label {
 	font-weight: 700;
 	cursor: pointer;
 }
 
-.setting-checkbox p {
+.setting-toggle p {
 	margin: spacing.$xs 0 0;
+}
+
+.mismatch-delay {
+	margin: spacing.$base 0 0 calc(2.75rem + #{spacing.$sm});
+}
+
+.mismatch-delay label {
+	display: block;
+	font-weight: 700;
+}
+
+.seconds-stepper {
+	display: flex;
+	align-items: center;
+	gap: spacing.$xs;
+	margin-top: spacing.$xs;
+}
+
+.seconds-stepper input,
+.seconds-stepper button {
+	min-height: 2.75rem;
+	padding: spacing.$sm;
+	border: 1px solid colors.$border;
+	border-radius: 0.25rem;
+	background-color: #fff;
+	font: inherit;
+}
+
+.seconds-stepper input {
+	width: 4rem;
+	text-align: center;
+	appearance: textfield;
+	-moz-appearance: textfield;
+}
+
+.seconds-stepper input::-webkit-inner-spin-button,
+.seconds-stepper input::-webkit-outer-spin-button {
+	-webkit-appearance: none;
+	margin: 0;
+}
+
+.seconds-stepper button {
+	width: 2.75rem;
+	color: colors.$primary;
+	font-weight: 700;
+	font-size: 1.25rem;
+	cursor: pointer;
+}
+
+.seconds-stepper button:disabled {
+	color: #777;
+	border-color: #777;
+	cursor: default;
+}
+
+.mismatch-delay p {
+	margin: spacing.$xs 0 0;
+}
+
+.mismatch-delay input[aria-invalid='true'] {
+	border: 2px solid colors.$mismatch;
 }
 
 .card-field textarea[aria-invalid='true'],

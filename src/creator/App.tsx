@@ -1,5 +1,5 @@
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
-import { emptyPairs, parsePairs, QSET_VERSION, serializePairs, type GameSettings, type Pair } from '../game/qset'
+import { DEFAULT_MISMATCH_SECONDS, emptyPairs, MAX_MISMATCH_SECONDS, MIN_MISMATCH_SECONDS, parsePairs, QSET_VERSION, serializePairs, type GameSettings, type Pair } from '../game/qset'
 
 type CardSide = 'left' | 'right'
 
@@ -18,18 +18,30 @@ const App = forwardRef<CreatorHandle, CreatorProps>(function App({ initialTitle,
 	const [title, setTitle] = useState(initialTitle)
 	const [pairs, setPairs] = useState<Pair[]>(() => initialPairs ?? emptyPairs())
 	const [settings, setSettings] = useState<GameSettings>(initialSettings)
+	const [mismatchSeconds, setMismatchSeconds] = useState(() => String(initialSettings.mismatchHideSeconds ?? DEFAULT_MISMATCH_SECONDS))
+	const [mismatchSecondsTouched, setMismatchSecondsTouched] = useState(false)
 	const [touched, setTouched] = useState<Set<string>>(() => new Set())
 	const [titleTouched, setTitleTouched] = useState(false)
 	const [reorderMessage, setReorderMessage] = useState('')
 	const pairHeadings = useRef(new Map<string, HTMLHeadingElement>())
 	const focusPairId = useRef<string | null>(null)
 	const titleRef = useRef<HTMLInputElement>(null)
+	const mismatchSecondsRef = useRef<HTMLInputElement>(null)
 	const savedPairOrder = useRef<string[]>([])
+	const secondsValue = Number(mismatchSeconds)
+	const secondsValid = mismatchSeconds.trim() !== '' && Number.isInteger(secondsValue) &&
+		secondsValue >= MIN_MISMATCH_SECONDS && secondsValue <= MAX_MISMATCH_SECONDS
 
 	useImperativeHandle(ref, () => ({
 		save() {
 			if (initialPairs === null) {
 				Materia.CreatorCore.cancelSave('This widget uses an unsupported question set and cannot be saved here.')
+				return
+			}
+			if (settings.mismatchHideSeconds !== null && !secondsValid) {
+				setMismatchSecondsTouched(true)
+				mismatchSecondsRef.current?.focus()
+				Materia.CreatorCore.cancelSave(`Enter a whole number from ${MIN_MISMATCH_SECONDS} to ${MAX_MISMATCH_SECONDS} for the card hide delay.`)
 				return
 			}
 
@@ -58,7 +70,7 @@ const App = forwardRef<CreatorHandle, CreatorProps>(function App({ initialTitle,
 				itemId: itemIds.get(pair.id) ?? pair.itemId,
 			})))
 		},
-	}), [initialPairs, pairs, settings, title])
+	}), [initialPairs, pairs, secondsValid, settings, title])
 
 	useLayoutEffect(() => {
 		if (focusPairId.current) {
@@ -115,10 +127,11 @@ const App = forwardRef<CreatorHandle, CreatorProps>(function App({ initialTitle,
 			</div>
 			<section className="game-settings" aria-labelledby="game-settings-heading">
 				<h2 id="game-settings-heading">Game settings</h2>
-				<div className="setting-checkbox">
+				<div className="setting-toggle">
 					<input
 						id="show-timer"
 						type="checkbox"
+						role="switch"
 						checked={settings.showTimer}
 						aria-describedby="show-timer-help"
 						onChange={(event) => setSettings((current) => ({ ...current, showTimer: event.target.checked }))}
@@ -127,6 +140,64 @@ const App = forwardRef<CreatorHandle, CreatorProps>(function App({ initialTitle,
 						<label htmlFor="show-timer">Show elapsed time</label>
 						<p id="show-timer-help">Show how long each level takes during play and in the results. There is no time limit.</p>
 					</div>
+				</div>
+				<div className="mismatch-setting">
+					<div className="setting-toggle">
+						<input id="mismatch-timed" type="checkbox" role="switch"
+							checked={settings.mismatchHideSeconds !== null}
+							aria-describedby="mismatch-hide-help"
+							onChange={(event) => {
+								if (!event.target.checked) {
+									setSettings((current) => ({ ...current, mismatchHideSeconds: null }))
+									return
+								}
+								const seconds = secondsValid ? secondsValue : DEFAULT_MISMATCH_SECONDS
+								setMismatchSeconds(String(seconds))
+								setMismatchSecondsTouched(false)
+								setSettings((current) => ({ ...current, mismatchHideSeconds: seconds }))
+							}} />
+						<div>
+							<label htmlFor="mismatch-timed">Automatically hide mismatched cards</label>
+							<p id="mismatch-hide-help">When off, mismatched cards stay face up until another card is selected. Matched cards always stay face up.</p>
+						</div>
+					</div>
+					{settings.mismatchHideSeconds !== null && (
+						<div className="mismatch-delay">
+							<label htmlFor="mismatch-seconds">Seconds before hiding</label>
+							<div className="seconds-stepper">
+								<button type="button" aria-label="Decrease seconds before hiding"
+									disabled={!secondsValid || secondsValue <= MIN_MISMATCH_SECONDS}
+									onClick={() => {
+										const seconds = secondsValue - 1
+										setMismatchSeconds(String(seconds))
+										setSettings((current) => ({ ...current, mismatchHideSeconds: seconds }))
+									}}>−</button>
+								<input id="mismatch-seconds" ref={mismatchSecondsRef} type="number"
+									min={MIN_MISMATCH_SECONDS} max={MAX_MISMATCH_SECONDS} step={1} required
+									value={mismatchSeconds}
+									aria-invalid={mismatchSecondsTouched && !secondsValid || undefined}
+									aria-describedby={mismatchSecondsTouched && !secondsValid ? 'mismatch-seconds-error' : undefined}
+									onChange={(event) => {
+										const value = event.target.value
+										setMismatchSeconds(value)
+										const seconds = Number(value)
+										if (value.trim() !== '' && Number.isInteger(seconds) && seconds >= MIN_MISMATCH_SECONDS && seconds <= MAX_MISMATCH_SECONDS) {
+											setSettings((current) => ({ ...current, mismatchHideSeconds: seconds }))
+										}
+									}}
+									onBlur={() => setMismatchSecondsTouched(true)} />
+								<button type="button" aria-label="Increase seconds before hiding"
+									disabled={!secondsValid || secondsValue >= MAX_MISMATCH_SECONDS}
+									onClick={() => {
+										const seconds = secondsValue + 1
+										setMismatchSeconds(String(seconds))
+										setSettings((current) => ({ ...current, mismatchHideSeconds: seconds }))
+									}}>+</button>
+								<span aria-hidden="true">seconds</span>
+							</div>
+							{mismatchSecondsTouched && !secondsValid && <p className="field-error" id="mismatch-seconds-error">Enter a whole number from {MIN_MISMATCH_SECONDS} to {MAX_MISMATCH_SECONDS}.</p>}
+						</div>
+					)}
 				</div>
 			</section>
 			<p className="visually-hidden" role="status">{reorderMessage}</p>

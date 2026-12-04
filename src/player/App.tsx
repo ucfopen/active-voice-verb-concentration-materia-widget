@@ -118,12 +118,13 @@ export default function App({ title, pairs, settings }: AppProps) {
 					roundComplete={screen === 'finishing' || screen === 'round-complete' || screen === 'answers' || screen === 'game-complete'}
 				/>
 			</div>
-			{screen === 'instructions' && <Instructions onStart={() => startRound(1)} />}
+			{screen === 'instructions' && <Instructions mismatchHideSeconds={settings.mismatchHideSeconds} onStart={() => startRound(1)} />}
 			{(screen === 'playing' || screen === 'finishing' || screen === 'round-complete') && (
 				<GameScreen
 					key={currentRound}
 					round={currentRound}
 					pairs={pairs}
+					mismatchHideSeconds={settings.mismatchHideSeconds}
 					onRoundMatched={handleRoundMatched}
 					onRoundReady={() => setScreen('round-complete')}
 				/>

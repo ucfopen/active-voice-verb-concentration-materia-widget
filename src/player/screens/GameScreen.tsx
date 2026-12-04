@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Board from '../components/Board'
 import Card from '../components/Card'
 import { createRoundDeck, type PlayingCard, type RoundAnswerCard } from '../../game/roundFlow'
@@ -7,21 +7,58 @@ import type { Pair } from '../../game/qset'
 interface GameScreenProps {
 	round: number
 	pairs: Pair[]
+	mismatchHideSeconds: number | null
 	onRoundMatched: (answers: RoundAnswerCard[]) => void
 	onRoundReady: () => void
 }
 
-export default function GameScreen({ round, pairs, onRoundMatched, onRoundReady }: GameScreenProps) {
+export default function GameScreen({ round, pairs, mismatchHideSeconds, onRoundMatched, onRoundReady }: GameScreenProps) {
 	const [cards, setCards] = useState<PlayingCard[]>(() => createRoundDeck(round, pairs))
 	const [selectedCardIds, setSelectedCardIds] = useState<string[]>([])
 	const [feedback, setFeedback] = useState('')
 	const [lastComparison, setLastComparison] = useState('')
+	const [detailsOpen, setDetailsOpen] = useState(false)
 	const boardRef = useRef<HTMLDivElement>(null)
 	const completionShown = useRef(false)
+	const mismatchTimeout = useRef<number | null>(null)
+	const focusAfterHide = useRef<string | null>(null)
 	const matchedPairs = cards.filter((card) => card.matched).length / 2
 	const roundMatched = cards.every((card) => card.matched)
 
 	useEffect(() => { boardRef.current?.focus() }, [])
+
+	useLayoutEffect(() => {
+		const cardId = focusAfterHide.current
+		if (!cardId) return
+		focusAfterHide.current = null
+		const hiddenCards = boardRef.current?.querySelectorAll<HTMLButtonElement>('button[data-card-id]')
+		Array.from(hiddenCards ?? []).find((card) => card.dataset.cardId === cardId)?.focus()
+	}, [cards])
+
+	useEffect(() => {
+		if (mismatchHideSeconds === null || selectedCardIds.length !== 2 || detailsOpen) return
+
+		const mismatchIds = selectedCardIds
+		mismatchTimeout.current = window.setTimeout(() => {
+			mismatchTimeout.current = null
+			const focusedCard = document.activeElement instanceof Element
+				? document.activeElement.closest<HTMLElement>('[data-card-id]')
+				: null
+			if (focusedCard && boardRef.current?.contains(focusedCard) && mismatchIds.includes(focusedCard.dataset.cardId ?? '')) {
+				focusAfterHide.current = focusedCard.dataset.cardId ?? null
+			}
+			const numbers = mismatchIds.map((id) => cards.findIndex((card) => card.id === id) + 1)
+			setCards((current) => current.map((card) =>
+				mismatchIds.includes(card.id) && !card.matched ? { ...card, revealed: false } : card,
+			))
+			setSelectedCardIds([])
+			setFeedback(`Cards ${numbers.join(' and ')} turned face down.`)
+		}, mismatchHideSeconds * 1000)
+		return () => {
+			if (mismatchTimeout.current !== null) window.clearTimeout(mismatchTimeout.current)
+			mismatchTimeout.current = null
+		}
+	}, [selectedCardIds, mismatchHideSeconds, detailsOpen])
 
 	useEffect(() => {
 		if (roundMatched && !completionShown.current) {
@@ -34,9 +71,13 @@ export default function GameScreen({ round, pairs, onRoundMatched, onRoundReady 
 		if (roundMatched) return
 		const clickedCard = cards.find((card) => card.id === cardId)
 		if (!clickedCard || clickedCard.revealed || clickedCard.matched) return
+		if (mismatchTimeout.current !== null) {
+			window.clearTimeout(mismatchTimeout.current)
+			mismatchTimeout.current = null
+		}
 		const cardNumber = cards.findIndex((card) => card.id === cardId) + 1
 
-		// A mismatch stays readable until the player chooses the next hidden card.
+		// Choosing another card always hides a mismatch immediately.
 		const turningDown = selectedCardIds.length === 2 ? selectedCardIds : []
 		const nextCards = cards.map((card) => {
 			if (turningDown.includes(card.id)) return { ...card, revealed: false }
@@ -84,7 +125,9 @@ export default function GameScreen({ round, pairs, onRoundMatched, onRoundReady 
 
 		setCards(nextCards)
 		setSelectedCardIds([firstCardId, cardId])
-		setFeedback(`Card ${cardNumber} turned face up. No match. Select another hidden card to continue.`)
+		setFeedback(`Card ${cardNumber} turned face up. No match. ${mismatchHideSeconds === null
+			? 'Select another hidden card to continue.'
+			: `Cards will turn face down after ${mismatchHideSeconds} ${mismatchHideSeconds === 1 ? 'second' : 'seconds'}, or when you select another card.`}`)
 		setLastComparison(`No match. Card ${firstCardNumber}: ${firstCard.content}. Card ${cardNumber}: ${clickedCard.content}.`)
 	}
 
@@ -110,6 +153,13 @@ export default function GameScreen({ round, pairs, onRoundMatched, onRoundReady 
 					mismatch={selectedCardIds.length === 2 && selectedCardIds.includes(card.id)}
 					content={card.content}
 					onReveal={() => handleCardReveal(card.id)}
+					onDetailsOpenChange={(open) => {
+						if (open && mismatchTimeout.current !== null) {
+							window.clearTimeout(mismatchTimeout.current)
+							mismatchTimeout.current = null
+						}
+						setDetailsOpen(open)
+					}}
 				/>
 			))}
 		</Board>
