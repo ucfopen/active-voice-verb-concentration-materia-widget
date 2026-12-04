@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import Board from './components/Board'
 import Title from './components/Title'
-import { getGameTitle, parsePlayablePairs } from '../game/qset'
+import { getGameTitle, parsePlayablePairs, parseSettings } from '../game/qset'
 import './styles/player.scss'
 
 const rootElement = document.getElementById('root')
@@ -17,11 +17,12 @@ const root = createRoot(rootElement)
 Materia.Engine.start({
 	start: (instance, qset, version) => {
 		const pairs = parsePlayablePairs(qset, version)
+		const settings = parseSettings(qset)
 		const title = getGameTitle(qset, instance?.name)
 		root.render(
 			<StrictMode>
-				{pairs ? (
-					<App title={title} pairs={pairs} />
+				{pairs && settings ? (
+					<App title={title} pairs={pairs} settings={settings} />
 				) : (
 					<main className="app">
 						<Title title={title} />

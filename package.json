@@ -9,8 +9,8 @@
     "build": "mwdk-build-prod",
     "build-dev": "mwdk-build-dev",
     "typecheck": "tsc --noEmit",
-    "test": "echo 'tests have not been implemented'",
-    "test-ci": "echo 'tests have not been implemented'"
+    "test": "node --test tests/*.test.cjs",
+    "test-ci": "node --test tests/*.test.cjs"
   },
   "dependencies": {
     "materia-widget-development-kit": "3.0.5",

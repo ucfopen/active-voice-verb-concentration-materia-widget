@@ -1,11 +1,12 @@
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
-import { emptyPairs, parsePairs, serializePairs, type Pair } from '../game/qset'
+import { emptyPairs, parsePairs, QSET_VERSION, serializePairs, type GameSettings, type Pair } from '../game/qset'
 
 type CardSide = 'left' | 'right'
 
 interface CreatorProps {
 	initialTitle: string
 	initialPairs: Pair[] | null
+	initialSettings: GameSettings
 }
 
 export interface CreatorHandle {
@@ -13,9 +14,10 @@ export interface CreatorHandle {
 	onSaveComplete: (qset: Materia.Qset) => void
 }
 
-const App = forwardRef<CreatorHandle, CreatorProps>(function App({ initialTitle, initialPairs }, ref) {
+const App = forwardRef<CreatorHandle, CreatorProps>(function App({ initialTitle, initialPairs, initialSettings }, ref) {
 	const [title, setTitle] = useState(initialTitle)
 	const [pairs, setPairs] = useState<Pair[]>(() => initialPairs ?? emptyPairs())
+	const [settings, setSettings] = useState<GameSettings>(initialSettings)
 	const [touched, setTouched] = useState<Set<string>>(() => new Set())
 	const [titleTouched, setTitleTouched] = useState(false)
 	const [reorderMessage, setReorderMessage] = useState('')
@@ -45,7 +47,7 @@ const App = forwardRef<CreatorHandle, CreatorProps>(function App({ initialTitle,
 			}
 
 			savedPairOrder.current = pairs.map((pair) => pair.id)
-			Materia.CreatorCore.save(title.trim(), serializePairs(pairs, title.trim()), 1)
+			Materia.CreatorCore.save(title.trim(), serializePairs(pairs, title.trim(), settings), QSET_VERSION)
 		},
 		onSaveComplete(qset) {
 			const savedPairs = parsePairs(qset)
@@ -56,7 +58,7 @@ const App = forwardRef<CreatorHandle, CreatorProps>(function App({ initialTitle,
 				itemId: itemIds.get(pair.id) ?? pair.itemId,
 			})))
 		},
-	}), [initialPairs, pairs, title])
+	}), [initialPairs, pairs, settings, title])
 
 	useLayoutEffect(() => {
 		if (focusPairId.current) {
@@ -111,6 +113,22 @@ const App = forwardRef<CreatorHandle, CreatorProps>(function App({ initialTitle,
 				/>
 				{titleTouched && !title.trim() && <p className="field-error" id="widget-title-error">Enter a game title.</p>}
 			</div>
+			<section className="game-settings" aria-labelledby="game-settings-heading">
+				<h2 id="game-settings-heading">Game settings</h2>
+				<div className="setting-checkbox">
+					<input
+						id="show-timer"
+						type="checkbox"
+						checked={settings.showTimer}
+						aria-describedby="show-timer-help"
+						onChange={(event) => setSettings((current) => ({ ...current, showTimer: event.target.checked }))}
+					/>
+					<div>
+						<label htmlFor="show-timer">Show elapsed time</label>
+						<p id="show-timer-help">Show how long each level takes during play and in the results. There is no time limit.</p>
+					</div>
+				</div>
+			</section>
 			<p className="visually-hidden" role="status">{reorderMessage}</p>
 			<div className="pair-list">
 				{pairs.map((pair, index) => (

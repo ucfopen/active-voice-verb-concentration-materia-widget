@@ -237,6 +237,10 @@ body {
 	gap: spacing.$xl;
 }
 
+.game-complete-content--no-times {
+	grid-template-columns: minmax(0, 1fr);
+}
+
 .level-times {
 	width: 100%;
 	border: sizing.$border-medium solid colors.$border;

@@ -116,6 +116,41 @@ body {
 	margin-bottom: spacing.$base;
 }
 
+.game-settings {
+	margin-bottom: spacing.$base;
+	padding: spacing.$base;
+	border: 1px solid colors.$border;
+	border-radius: 0.25rem;
+	background-color: colors.$surface-raised;
+}
+
+.game-settings h2 {
+	margin: 0 0 spacing.$sm;
+	font-size: 1.125rem;
+}
+
+.setting-checkbox {
+	display: flex;
+	align-items: flex-start;
+	gap: spacing.$sm;
+}
+
+.setting-checkbox input {
+	width: 1.25rem;
+	height: 1.25rem;
+	margin: 0.15rem 0 0;
+	flex: 0 0 auto;
+}
+
+.setting-checkbox label {
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.setting-checkbox p {
+	margin: spacing.$xs 0 0;
+}
+
 .card-field textarea[aria-invalid='true'],
 .card-field input[aria-invalid='true'] {
 	border: 2px solid colors.$mismatch;

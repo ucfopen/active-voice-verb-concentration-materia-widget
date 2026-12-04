@@ -1,9 +1,27 @@
 export const PAIR_COUNT = 8
 export const DEFAULT_GAME_TITLE = 'My concentration game'
-const QSET_FORMAT = 'concentration-pairs-v1'
+const LEGACY_QSET_FORMAT = 'concentration-pairs-v1'
+const QSET_FORMAT = 'concentration-pairs-v2'
+export const QSET_VERSION = 2
+
+export interface GameSettings {
+	showTimer: boolean
+}
+
+export const DEFAULT_SETTINGS: GameSettings = { showTimer: true }
 
 export function isSupportedQsetVersion(version: unknown): boolean {
-	return version === 1 || version === '1'
+	return version === 1 || version === '1' || version === QSET_VERSION || version === String(QSET_VERSION)
+}
+
+/** Old and empty question sets keep the original visible timer. */
+export function parseSettings(qset: Materia.Qset): GameSettings | null {
+	if (qset && typeof qset === 'object' && !Array.isArray(qset) && Object.keys(qset).length === 0) {
+		return { ...DEFAULT_SETTINGS }
+	}
+	if (qset?.options?.format === LEGACY_QSET_FORMAT) return { ...DEFAULT_SETTINGS }
+	if (qset?.options?.format !== QSET_FORMAT || typeof qset.options.settings?.showTimer !== 'boolean') return null
+	return { showTimer: qset.options.settings.showTimer }
 }
 
 export function getGameTitle(qset: Materia.Qset | null | undefined, instanceTitle: unknown): string {
@@ -29,10 +47,10 @@ export function emptyPairs(): Pair[] {
 	}))
 }
 
-export function serializePairs(pairs: Pair[], title: string): Materia.Qset {
+export function serializePairs(pairs: Pair[], title: string, settings: GameSettings): Materia.Qset {
 	return {
 		name: title,
-		options: { format: QSET_FORMAT },
+		options: { format: QSET_FORMAT, settings: { ...settings } },
 		items: pairs.map((pair) => ({
 			id: pair.itemId,
 			materiaType: 'question',
@@ -49,7 +67,7 @@ export function parsePairs(qset: Materia.Qset): Pair[] | null {
 		return emptyPairs()
 	}
 
-	if (qset?.options?.format !== QSET_FORMAT || !Array.isArray(qset.items) || qset.items.length !== PAIR_COUNT) {
+	if (!parseSettings(qset) || !Array.isArray(qset.items) || qset.items.length !== PAIR_COUNT) {
 		return null
 	}
 

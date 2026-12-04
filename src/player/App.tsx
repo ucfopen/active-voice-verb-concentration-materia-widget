@@ -8,7 +8,7 @@ import RoundAnswers from './screens/RoundAnswers'
 import Instructions from './screens/Instructions'
 import GameComplete from './screens/GameComplete'
 import type { RoundAnswerCard } from '../game/roundFlow'
-import type { Pair } from '../game/qset'
+import type { GameSettings, Pair } from '../game/qset'
 
 type Screen = 'instructions' | 'playing' | 'finishing' | 'round-complete' | 'answers' | 'game-complete'
 
@@ -17,9 +17,10 @@ const ROUND_COUNT = 6
 interface AppProps {
 	title: string
 	pairs: Pair[]
+	settings: GameSettings
 }
 
-export default function App({ title, pairs }: AppProps) {
+export default function App({ title, pairs, settings }: AppProps) {
 	const [screen, setScreen] = useState<Screen>('instructions')
 	const [currentRound, setCurrentRound] = useState(1)
 	const [elapsedSeconds, setElapsedSeconds] = useState(0)
@@ -91,7 +92,7 @@ export default function App({ title, pairs }: AppProps) {
 		<main className="app">
 			<Title title={title} />
 			<div className="game-toolbar">
-				{(screen === 'playing' || screen === 'finishing' || screen === 'round-complete') && (
+				{settings.showTimer && (screen === 'playing' || screen === 'finishing' || screen === 'round-complete') && (
 					<Timer time={elapsedSeconds} />
 				)}
 				{screen === 'answers' && (
@@ -132,6 +133,7 @@ export default function App({ title, pairs }: AppProps) {
 					level={currentRound}
 					minutes={Math.floor(elapsedSeconds / 60)}
 					seconds={elapsedSeconds % 60}
+					showTimer={settings.showTimer}
 					isFinalRound={currentRound >= ROUND_COUNT}
 					onViewAnswers={handleViewAnswers}
 					onNextLevel={handleNextLevel}
@@ -139,7 +141,7 @@ export default function App({ title, pairs }: AppProps) {
 			)}
 			{screen === 'answers' && <RoundAnswers level={currentRound} answers={roundAnswers} />}
 			{screen === 'game-complete' && (
-				<GameComplete levelTimes={levelTimes} onPlayAgain={handlePlayAgain} />
+				<GameComplete levelTimes={levelTimes} showTimer={settings.showTimer} onPlayAgain={handlePlayAgain} />
 			)}
 		</main>
 	)

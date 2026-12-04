@@ -1,7 +1,7 @@
 import { createRef, StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App, { type CreatorHandle } from './App'
-import { DEFAULT_GAME_TITLE, emptyPairs, getGameTitle, isSupportedQsetVersion, parsePairs, type Pair } from '../game/qset'
+import { DEFAULT_GAME_TITLE, DEFAULT_SETTINGS, emptyPairs, getGameTitle, isSupportedQsetVersion, parsePairs, parseSettings, type GameSettings, type Pair } from '../game/qset'
 import './styles/creator.scss'
 
 const rootElement = document.getElementById('root')
@@ -13,22 +13,22 @@ if (!rootElement) {
 const root = createRoot(rootElement)
 const creator = createRef<CreatorHandle>()
 
-function renderCreator(title: string, pairs: Pair[] | null) {
+function renderCreator(title: string, pairs: Pair[] | null, settings: GameSettings) {
 	root.render(
 		<StrictMode>
-			<App ref={creator} initialTitle={title} initialPairs={pairs} />
+			<App ref={creator} initialTitle={title} initialPairs={pairs} initialSettings={settings} />
 		</StrictMode>,
 	)
 }
 
 Materia.CreatorCore.start({
-	initNewWidget: () => renderCreator(DEFAULT_GAME_TITLE, emptyPairs()),
+	initNewWidget: () => renderCreator(DEFAULT_GAME_TITLE, emptyPairs(), DEFAULT_SETTINGS),
 	// The bundled creatorcore.js passes (widget, title, qset, version), while
 	// the MWDK typings list (title, widgetInstance, qset, version).
 	initExistingWidget: (first, second, qset, version) => {
 		const instanceTitle = typeof first === 'string' ? first : typeof second === 'string' ? second : ''
 		const title = getGameTitle(qset, instanceTitle)
-		renderCreator(title, isSupportedQsetVersion(version) ? parsePairs(qset) : null)
+		renderCreator(title, isSupportedQsetVersion(version) ? parsePairs(qset) : null, parseSettings(qset) ?? DEFAULT_SETTINGS)
 	},
 	onSaveClicked: () => {
 		if (creator.current) creator.current.save()

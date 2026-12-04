@@ -4,6 +4,7 @@ interface RoundCompleteProps {
 	level: number
 	minutes: number
 	seconds: number
+	showTimer: boolean
 	isFinalRound: boolean
 	onViewAnswers: () => void
 	onNextLevel: () => void
@@ -13,6 +14,7 @@ export default function RoundComplete({
 	level,
 	minutes,
 	seconds,
+	showTimer,
 	isFinalRound,
 	onViewAnswers,
 	onNextLevel,
@@ -40,7 +42,9 @@ export default function RoundComplete({
 			<div className="round-complete-dialog-content">
 				<div>
 					<h2 id="round-complete-title">Nice!</h2>
-					{ minutes > 0 ? (
+					{!showTimer ? (
+						<p id="round-complete-description">You finished Level {level}.</p>
+					) : minutes > 0 ? (
 						<p id="round-complete-description">
 							You finished Level {level} in <strong>{minutes} minute(s)</strong> and{' '}
 							<strong>{seconds} seconds</strong>
