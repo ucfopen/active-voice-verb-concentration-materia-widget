@@ -399,39 +399,60 @@ body {
 	background-color: colors.$mismatch-surface;
 }
 
+// Subtle textures distinguish pairs without relying on color, while keeping
+// the card text readable against the light pair surfaces.
+$pair-pattern-ink: rgba(88, 43, 34, 0.14);
+
+.card-revealed--matched[data-match-number='1'] {
+	--pair-accent: #186332;
+	--pair-surface: #d8f1dc;
+	background-image: repeating-linear-gradient(45deg, $pair-pattern-ink 0 6px, transparent 6px 18px);
+}
+
 .card-revealed--matched[data-match-number='2'] {
-	--pair-accent: #285f8f;
-	--pair-surface: #e6eff8;
+	--pair-accent: #1556a0;
+	--pair-surface: #d9eaff;
+	background-image: radial-gradient(circle, $pair-pattern-ink 4px, transparent 4px);
+	background-size: 20px 20px;
 }
 
 .card-revealed--matched[data-match-number='3'] {
-	--pair-accent: #70458c;
-	--pair-surface: #f0e9f7;
+	--pair-accent: #692d99;
+	--pair-surface: #eee0fa;
+	background-image: repeating-linear-gradient(90deg, $pair-pattern-ink 0 4px, transparent 4px 16px);
 }
 
 .card-revealed--matched[data-match-number='4'] {
-	--pair-accent: #895515;
-	--pair-surface: #f7eddc;
+	--pair-accent: #735700;
+	--pair-surface: #fff4ad;
+	background-image: conic-gradient($pair-pattern-ink 25%, transparent 0 50%, $pair-pattern-ink 0 75%, transparent 0);
+	background-size: 20px 20px;
 }
 
 .card-revealed--matched[data-match-number='5'] {
-	--pair-accent: #176c69;
-	--pair-surface: #e2f2f0;
+	--pair-accent: #00635d;
+	--pair-surface: #c9f0e9;
+	background-image: radial-gradient(circle, transparent 5px, $pair-pattern-ink 5px 7px, transparent 7px);
+	background-size: 24px 24px;
 }
 
 .card-revealed--matched[data-match-number='6'] {
-	--pair-accent: #93476d;
-	--pair-surface: #f5e8ef;
+	--pair-accent: #9b256a;
+	--pair-surface: #f2c5e9;
+	background-image: repeating-linear-gradient(0deg, $pair-pattern-ink 0 4px, transparent 4px 16px);
 }
 
 .card-revealed--matched[data-match-number='7'] {
-	--pair-accent: #515aa2;
-	--pair-surface: #e8eaf8;
+	--pair-accent: #9b3600;
+	--pair-surface: #ffdbc4;
+	background-image: linear-gradient($pair-pattern-ink 2px, transparent 2px), linear-gradient(90deg, $pair-pattern-ink 2px, transparent 2px);
+	background-size: 20px 20px;
 }
 
 .card-revealed--matched[data-match-number='8'] {
-	--pair-accent: #53636b;
-	--pair-surface: #e9eef0;
+	--pair-accent: #424c55;
+	--pair-surface: #e1e5e9;
+	background-image: repeating-linear-gradient(45deg, $pair-pattern-ink 0 2px, transparent 2px 18px), repeating-linear-gradient(-45deg, $pair-pattern-ink 0 2px, transparent 2px 18px);
 }
 
 .card-status-badge {
