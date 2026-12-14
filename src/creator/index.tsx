@@ -1,6 +1,7 @@
 import { createRef, StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App, { type CreatorHandle } from './App'
+import ExplicitCreator from './ExplicitCreator'
 import { DEFAULT_GAME_TITLE, DEFAULT_SETTINGS, emptyPairs, getGameTitle, isSupportedQsetVersion, parsePairs, parseSettings, type GameSettings, type Pair } from '../game/qset'
 import './styles/creator.scss'
 
@@ -21,6 +22,14 @@ function renderCreator(title: string, pairs: Pair[] | null, settings: GameSettin
 	)
 }
 
+function renderExplicitCreator(title: string, pairs: Pair[], settings: GameSettings, levels: string[][], levelMode: 'additive' | 'separate') {
+	root.render(
+		<StrictMode>
+			<ExplicitCreator ref={creator} initialTitle={title} initialPairs={pairs} initialSettings={settings} initialLevels={levels} initialLevelMode={levelMode} />
+		</StrictMode>,
+	)
+}
+
 Materia.CreatorCore.start({
 	initNewWidget: () => renderCreator(DEFAULT_GAME_TITLE, emptyPairs(), DEFAULT_SETTINGS),
 	// The bundled creatorcore.js passes (widget, title, qset, version), while
@@ -28,7 +37,13 @@ Materia.CreatorCore.start({
 	initExistingWidget: (first, second, qset, version) => {
 		const instanceTitle = typeof first === 'string' ? first : typeof second === 'string' ? second : ''
 		const title = getGameTitle(qset, instanceTitle)
-		renderCreator(title, isSupportedQsetVersion(version) ? parsePairs(qset) : null, parseSettings(qset) ?? DEFAULT_SETTINGS)
+		const pairs = isSupportedQsetVersion(version) ? parsePairs(qset) : null
+		const settings = parseSettings(qset) ?? DEFAULT_SETTINGS
+		if (pairs && settings.manualLevels && settings.levelMode) {
+			renderExplicitCreator(title, pairs, settings, settings.manualLevels.map((level) => level.map((index) => pairs[index].id)), settings.levelMode)
+		} else {
+			renderCreator(title, pairs, settings)
+		}
 	},
 	onSaveClicked: () => {
 		if (creator.current) creator.current.save()

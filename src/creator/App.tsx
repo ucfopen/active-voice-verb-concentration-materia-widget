@@ -1,5 +1,5 @@
-import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
-import { buildPairSchedule, DEFAULT_MISMATCH_SECONDS, emptyPairs, MAX_LEVEL_COUNT, MAX_MISMATCH_SECONDS, MAX_PAIRS_PER_LEVEL, MAX_PAIR_INCREASE, MIN_LEVEL_COUNT, MIN_MISMATCH_SECONDS, MIN_PAIRS_PER_LEVEL, parsePairs, QSET_VERSION, serializePairs, type GameSettings, type Pair } from '../game/qset'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { buildPairSchedule, DEFAULT_MISMATCH_SECONDS, emptyPairs, LEGACY_QSET_VERSION, MAX_CARD_CHARACTERS, MAX_LEVEL_COUNT, MAX_MISMATCH_SECONDS, MAX_PAIRS_PER_LEVEL, MAX_PAIR_INCREASE, MIN_LEVEL_COUNT, MIN_MISMATCH_SECONDS, MIN_PAIRS_PER_LEVEL, parsePairs, serializePairs, type GameSettings, type Pair } from '../game/qset'
 import SettingInfo from './SettingInfo'
 import NumberStepper from './NumberStepper'
 
@@ -9,6 +9,7 @@ interface CreatorProps {
 	initialTitle: string
 	initialPairs: Pair[] | null
 	initialSettings: GameSettings
+	onSwitchToManual?: (title: string, pairs: Pair[], settings: GameSettings) => void
 }
 
 export interface CreatorHandle {
@@ -16,7 +17,7 @@ export interface CreatorHandle {
 	onSaveComplete: (qset: Materia.Qset) => void
 }
 
-const App = forwardRef<CreatorHandle, CreatorProps>(function App({ initialTitle, initialPairs, initialSettings }, ref) {
+const App = forwardRef<CreatorHandle, CreatorProps>(function App({ initialTitle, initialPairs, initialSettings, onSwitchToManual }, ref) {
 	const [title, setTitle] = useState(initialTitle)
 	const [pairs, setPairs] = useState<Pair[]>(() => initialPairs ?? emptyPairs())
 	const [settings, setSettings] = useState<GameSettings>(initialSettings)
@@ -32,12 +33,16 @@ const App = forwardRef<CreatorHandle, CreatorProps>(function App({ initialTitle,
 	const [pairIncreaseTouched, setPairIncreaseTouched] = useState(false)
 	const [touched, setTouched] = useState<Set<string>>(() => new Set())
 	const [titleTouched, setTitleTouched] = useState(false)
+	const [pairMessage, setPairMessage] = useState('')
+	const [conversionError, setConversionError] = useState('')
 	const titleRef = useRef<HTMLInputElement>(null)
 	const mismatchSecondsRef = useRef<HTMLInputElement>(null)
 	const levelCountRef = useRef<HTMLInputElement>(null)
 	const startingPairsRef = useRef<HTMLInputElement>(null)
 	const pairIncreaseRef = useRef<HTMLInputElement>(null)
 	const savedPairOrder = useRef<string[]>([])
+	const nextPairId = useRef((initialPairs ?? []).length + 1)
+	const focusCardId = useRef<string | null>(null)
 	const secondsValue = Number(mismatchSeconds)
 	const secondsValid = mismatchSeconds.trim() !== '' && Number.isInteger(secondsValue) &&
 		secondsValue >= MIN_MISMATCH_SECONDS && secondsValue <= MAX_MISMATCH_SECONDS
@@ -52,6 +57,17 @@ const App = forwardRef<CreatorHandle, CreatorProps>(function App({ initialTitle,
 		? customSchedule.slice(0, settings.levelCount).some((count, index, counts) => index > 0 && count > counts[index - 1])
 		: increasePairs
 	const pairCountLabel = increasePairs ? 'Starting pairs' : 'Pairs per level'
+	const requiredPairs = customSchedule ? Math.max(...customSchedule.slice(0, settings.levelCount)) : startingValid ? startingValue : 0
+	const pairCountConflict = requiredPairs > pairs.length
+	// Some games were saved with fewer than eight pairs while the newer editor was in use.
+	const allowPairChanges = initialPairs !== null && initialPairs.length !== MAX_PAIRS_PER_LEVEL
+
+	useEffect(() => {
+		if (focusCardId.current) {
+			document.getElementById(focusCardId.current)?.focus()
+			focusCardId.current = null
+		}
+	}, [pairs.length])
 
 	useImperativeHandle(ref, () => ({
 		save() {
@@ -83,24 +99,27 @@ const App = forwardRef<CreatorHandle, CreatorProps>(function App({ initialTitle,
 				Materia.CreatorCore.cancelSave(`Enter a whole number from 1 to ${MAX_PAIR_INCREASE} for pairs added per level.`)
 				return
 			}
+			if (pairCountConflict) {
+				Materia.CreatorCore.cancelSave(`Add ${requiredPairs - pairs.length} more ${requiredPairs - pairs.length === 1 ? 'pair' : 'pairs'} or reduce the number of pairs required by the game settings.`)
+				startingPairsRef.current?.focus()
+				return
+			}
 
-			const invalidPair = pairs.find((pair) => !pair.left.trim() || !pair.right.trim())
-			if (!title.trim() || invalidPair) {
+			const invalidField = pairs.flatMap((pair) => (['left', 'right'] as const).map((side) => ({ pair, side })))
+				.find(({ pair, side }) => !pair[side].trim() || pair[side].length > MAX_CARD_CHARACTERS)
+			if (!title.trim() || invalidField) {
 				setTitleTouched(true)
 				setTouched(new Set(pairs.flatMap((pair) => [`${pair.id}-left`, `${pair.id}-right`])))
 				if (!title.trim()) titleRef.current?.focus()
-				else if (invalidPair) {
-					const side = invalidPair.left.trim() ? 'right' : 'left'
-					document.getElementById(`${invalidPair.id}-${side}`)?.focus()
-				}
-				Materia.CreatorCore.cancelSave('Enter a title and text for both cards in all eight pairs.')
+				else if (invalidField) document.getElementById(`${invalidField.pair.id}-${invalidField.side}`)?.focus()
+				Materia.CreatorCore.cancelSave(`Enter a title and text of up to ${MAX_CARD_CHARACTERS} characters for both cards in each pair.`)
 				return
 			}
 
 			savedPairOrder.current = pairs.map((pair) => pair.id)
 			const pairRule = customSchedule ? null : { startingPairs: startingValue, increase: increasePairs ? increaseValue : 0 }
-			const pairsPerLevel = customSchedule ? customSchedule.slice(0, settings.levelCount) : buildPairSchedule(settings.levelCount, pairRule!)
-			Materia.CreatorCore.save(title.trim(), serializePairs(pairs, title.trim(), { ...settings, pairsPerLevel, pairRule }), QSET_VERSION)
+			const pairsPerLevel = customSchedule ? customSchedule.slice(0, settings.levelCount) : buildPairSchedule(settings.levelCount, pairRule!, pairs.length)
+			Materia.CreatorCore.save(title.trim(), serializePairs(pairs, title.trim(), { ...settings, pairsPerLevel, pairRule }), LEGACY_QSET_VERSION)
 		},
 		onSaveComplete(qset) {
 			const savedPairs = parsePairs(qset)
@@ -111,7 +130,7 @@ const App = forwardRef<CreatorHandle, CreatorProps>(function App({ initialTitle,
 				itemId: itemIds.get(pair.id) ?? pair.itemId,
 			})))
 		},
-	}), [customSchedule, increasePairs, increaseValid, increaseValue, initialPairs, levelsValid, pairs, secondsValid, settings, startingValid, startingValue, title])
+	}), [customSchedule, increasePairs, increaseValid, increaseValue, initialPairs, levelsValid, pairCountConflict, pairs, requiredPairs, secondsValid, settings, startingValid, startingValue, title])
 
 	function updateCard(id: string, side: CardSide, value: string) {
 		setPairs((current) => current.map((pair) =>
@@ -121,6 +140,24 @@ const App = forwardRef<CreatorHandle, CreatorProps>(function App({ initialTitle,
 
 	function markTouched(id: string, side: CardSide) {
 		setTouched((current) => new Set(current).add(`${id}-${side}`))
+	}
+
+	function addPair() {
+		if (pairs.length >= MAX_PAIRS_PER_LEVEL) return
+		const id = `pair-${nextPairId.current++}`
+		focusCardId.current = `${id}-left`
+		setPairs((current) => [...current, { id, itemId: null, left: '', right: '' }])
+		setPairMessage(`Pair ${pairs.length + 1} added.`)
+	}
+
+	function removePair(index: number) {
+		if (pairs.length <= MIN_PAIRS_PER_LEVEL) return
+		const pair = pairs[index]
+		if ((pair.left || pair.right) && !window.confirm(`Remove pair ${index + 1} and both of its cards?`)) return
+		const remaining = pairs.filter((_, pairIndex) => pairIndex !== index)
+		focusCardId.current = `${remaining[Math.min(index, remaining.length - 1)].id}-heading`
+		setPairs(remaining)
+		setPairMessage(`Pair ${index + 1} removed. ${remaining.length} pairs remaining.`)
 	}
 
 	function updateLevelCount(count: number) {
@@ -135,6 +172,19 @@ const App = forwardRef<CreatorHandle, CreatorProps>(function App({ initialTitle,
 		})
 	}
 
+	function switchToManual() {
+		if (!onSwitchToManual) return
+		if (!levelsValid || (settings.mismatchHideSeconds !== null && !secondsValid) ||
+			(!customSchedule && (!startingValid || (increasePairs && !increaseValid))) || pairCountConflict) {
+			setConversionError('Fix the game settings and pair count before switching to manual levels.')
+			return
+		}
+		if (!window.confirm('Replace automatic pair selection with chosen pairs? Random selection will be turned off. Your card text will be kept.')) return
+		const schedule = customSchedule ? customSchedule.slice(0, settings.levelCount)
+			: buildPairSchedule(settings.levelCount, { startingPairs: startingValue, increase: increasePairs ? increaseValue : 0 }, pairs.length)
+		onSwitchToManual(title, pairs, { ...settings, pairsPerLevel: schedule })
+	}
+
 	return (
 		<main className="creator">
 			<h1>Concentration Creator</h1>
@@ -144,7 +194,12 @@ const App = forwardRef<CreatorHandle, CreatorProps>(function App({ initialTitle,
 				</p>
 			) : (
 			<>
-			<p>Enter eight matching pairs.{settings.pairOrder === 'ordered' && settings.pairSelection === 'cumulative' ? ' This existing game keeps its original pair order.' : ''}</p>
+			{onSwitchToManual && <div className="creator-notice">
+				<p>This existing game uses automatic pair selection. It will keep its current behavior unless you switch to choosing pairs for each level.</p>
+				<button type="button" className="legacy-switch" onClick={switchToManual}>Choose pairs for each level</button>
+				{conversionError && <p className="field-error" role="alert">{conversionError}</p>}
+			</div>}
+			<p>{allowPairChanges ? 'Enter matching pairs for your game.' : 'Enter eight matching pairs.'}{settings.pairOrder === 'ordered' && settings.pairSelection === 'cumulative' ? ' This existing game keeps its original pair order.' : ''}</p>
 			<div className="card-field title-field">
 				<label htmlFor="widget-title">Game title</label>
 				<input
@@ -295,7 +350,7 @@ const App = forwardRef<CreatorHandle, CreatorProps>(function App({ initialTitle,
 						<div className="setting-row">
 							<div className="setting-label">
 								<label htmlFor="increase-pairs">Increase pairs in each level</label>
-								<SettingInfo label="increasing pairs">Levels increase until they reach eight pairs (16 cards). Later levels stay at eight pairs.</SettingInfo>
+								<SettingInfo label="increasing pairs">Levels increase until all available pairs are in play. Later levels keep the same number of pairs.</SettingInfo>
 							</div>
 							<input id="increase-pairs" className="setting-switch" type="checkbox" role="switch"
 								checked={increasePairs} onChange={(event) => setIncreasePairs(event.target.checked)} />
@@ -335,16 +390,31 @@ const App = forwardRef<CreatorHandle, CreatorProps>(function App({ initialTitle,
 					</div>
 				</fieldset>
 			</section>
+			<section className="pairs-section" aria-label="Matching pairs">
+				{allowPairChanges && <div className="pairs-heading">
+					<div>
+						<h2 id="pairs-heading">Matching pairs</h2>
+						<p>Add 2–8 pairs. Each pair has two cards.</p>
+					</div>
+					<span className="pair-total">{pairs.length} of {MAX_PAIRS_PER_LEVEL} pairs</span>
+				</div>}
+				{pairCountConflict && <p className="pair-count-notice" role="status">Your settings need {requiredPairs} pairs. Add {requiredPairs - pairs.length} more {requiredPairs - pairs.length === 1 ? 'pair' : 'pairs'} or reduce the number required in Game settings.</p>}
+				<p className="visually-hidden" role="status">{pairMessage}</p>
 			<div className="pair-list">
 				{pairs.map((pair, index) => (
 					<section className="pair-editor" aria-labelledby={`${pair.id}-heading`} key={pair.id}>
 						<div className="pair-header">
-							<h2 id={`${pair.id}-heading`}>Pair {index + 1}</h2>
+							<h2 id={`${pair.id}-heading`} tabIndex={-1}>Pair {index + 1}</h2>
+							{allowPairChanges && <button className="remove-pair" type="button" aria-label={`Remove pair ${index + 1}`}
+								disabled={pairs.length <= MIN_PAIRS_PER_LEVEL} onClick={() => removePair(index)}>
+								Remove pair {index + 1}
+							</button>}
 						</div>
 						<div className="pair-fields">
 							{(['left', 'right'] as const).map((side, sideIndex) => {
 								const fieldId = `${pair.id}-${side}`
-								const invalid = touched.has(fieldId) && !pair[side].trim()
+								const tooLong = pair[side].length > MAX_CARD_CHARACTERS
+								const invalid = tooLong || (touched.has(fieldId) && !pair[side].trim())
 								return (
 									<div className="card-field" key={side}>
 										<label id={`${fieldId}-label`} htmlFor={fieldId}>{sideIndex === 0 ? 'First card' : 'Matching card'}</label>
@@ -353,13 +423,15 @@ const App = forwardRef<CreatorHandle, CreatorProps>(function App({ initialTitle,
 											aria-labelledby={`${pair.id}-heading ${fieldId}-label`}
 											value={pair[side]}
 											rows={2}
+											maxLength={MAX_CARD_CHARACTERS}
 											required
 											aria-invalid={invalid || undefined}
-											aria-describedby={invalid ? `${fieldId}-error` : undefined}
+											aria-describedby={`${fieldId}-count${invalid ? ` ${fieldId}-error` : ''}`}
 											onChange={(event) => updateCard(pair.id, side, event.target.value)}
 											onBlur={() => markTouched(pair.id, side)}
 										/>
-										{invalid && <p className="field-error" id={`${fieldId}-error`}>Enter card text.</p>}
+										<p className={`character-count${tooLong ? ' character-count--invalid' : ''}`} id={`${fieldId}-count`}>{pair[side].length} / {MAX_CARD_CHARACTERS}</p>
+										{invalid && <p className="field-error" id={`${fieldId}-error`}>{tooLong ? `Shorten this card to ${MAX_CARD_CHARACTERS} characters or fewer.` : 'Enter card text.'}</p>}
 									</div>
 								)
 							})}
@@ -367,6 +439,10 @@ const App = forwardRef<CreatorHandle, CreatorProps>(function App({ initialTitle,
 					</section>
 				))}
 			</div>
+				{allowPairChanges && <button className="add-pair" type="button" onClick={addPair} disabled={pairs.length >= MAX_PAIRS_PER_LEVEL}>
+					Add a pair
+				</button>}
+			</section>
 			</>
 			)}
 		</main>

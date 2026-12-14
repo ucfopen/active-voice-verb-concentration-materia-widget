@@ -4,6 +4,7 @@ import App from './App'
 import Board from './components/Board'
 import Title from './components/Title'
 import { getGameTitle, parsePlayablePairs, parseSettings } from '../game/qset'
+import { isWindowDebugEnabled } from './debug'
 import './styles/player.scss'
 
 const rootElement = document.getElementById('root')
@@ -22,7 +23,7 @@ Materia.Engine.start({
 		root.render(
 			<StrictMode>
 				{pairs && settings ? (
-					<App title={title} pairs={pairs} settings={settings} />
+					<App title={title} pairs={pairs} settings={settings} debug={isWindowDebugEnabled(window)} />
 				) : (
 					<main className="app">
 						<Title title={title} />
@@ -30,7 +31,7 @@ Materia.Engine.start({
 							<section className="instructions-screen" role="alert">
 								<div className="instructions-content">
 									<h2>Game unavailable</h2>
-									<p>This game needs eight complete matching pairs. Please contact its creator.</p>
+								<p>This game needs complete matching pairs and valid game settings. Please contact its creator.</p>
 								</div>
 							</section>
 						</Board>

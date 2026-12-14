@@ -16,15 +16,17 @@ interface AppProps {
 	title: string
 	pairs: Pair[]
 	settings: GameSettings
+	debug?: boolean
 }
 
-export default function App({ title, pairs, settings }: AppProps) {
+export default function App({ title, pairs, settings, debug = false }: AppProps) {
 	const [screen, setScreen] = useState<Screen>('instructions')
 	const [currentRound, setCurrentRound] = useState(1)
 	const [elapsedSeconds, setElapsedSeconds] = useState(0)
 	const [levelTimes, setLevelTimes] = useState<number[]>([])
 	const [roundAnswers, setRoundAnswers] = useState<RoundAnswerCard[]>([])
 	const [gamePairs, setGamePairs] = useState<Pair[]>(() => settings.pairOrder === 'random' ? shufflePairs(pairs) : pairs)
+	const [roundAttempt, setRoundAttempt] = useState(0)
 	const roundStartedAt = useRef<number | null>(null)
 	const scoreSubmitted = useRef(false)
 	const answersNextButton = useRef<HTMLButtonElement>(null)
@@ -60,7 +62,7 @@ export default function App({ title, pairs, settings }: AppProps) {
 		setElapsedSeconds(duration)
 		setRoundAnswers(answers)
 		setLevelTimes((times) => [...times, duration])
-		if (currentRound >= settings.levelCount && !scoreSubmitted.current) {
+		if (!debug && currentRound >= settings.levelCount && !scoreSubmitted.current) {
 			Materia.Score.submitFinalScoreFromClient(0, '', 100)
 			Materia.Engine.end(false)
 			scoreSubmitted.current = true
@@ -118,15 +120,20 @@ export default function App({ title, pairs, settings }: AppProps) {
 					roundComplete={screen === 'finishing' || screen === 'round-complete' || screen === 'answers' || screen === 'game-complete'}
 				/>
 			</div>
-			{screen === 'instructions' && <Instructions levelCount={settings.levelCount} pairSelection={settings.pairSelection} mismatchHideSeconds={settings.mismatchHideSeconds} onStart={() => startRound(1)} />}
+			{screen === 'instructions' && <Instructions levelCount={settings.levelCount} levelMode={settings.levelMode} pairSelection={settings.pairSelection} mismatchHideSeconds={settings.mismatchHideSeconds} onStart={() => startRound(1)} />}
 			{(screen === 'playing' || screen === 'finishing' || screen === 'round-complete') && (
 				<GameScreen
-					key={currentRound}
+					key={`${currentRound}-${roundAttempt}`}
 					round={currentRound}
-					pairs={gamePairs}
+					pairs={settings.manualLevels ? settings.manualLevels[currentRound - 1].map((index) => pairs[index]) : gamePairs}
 					pairCount={settings.pairsPerLevel[currentRound - 1]}
 					pairSelection={settings.pairSelection}
 					mismatchHideSeconds={settings.mismatchHideSeconds}
+					debug={debug && screen === 'playing'}
+					onRestartRound={() => {
+						setRoundAttempt((attempt) => attempt + 1)
+						startRound(currentRound)
+					}}
 					onRoundMatched={handleRoundMatched}
 					onRoundReady={() => setScreen('round-complete')}
 				/>

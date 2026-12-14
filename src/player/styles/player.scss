@@ -26,6 +26,20 @@ body {
 	background-color: colors.$app-background;
 }
 
+.debug-controls {
+	width: sizing.$layout-width;
+	padding: spacing.$sm;
+	border: 2px dashed colors.$primary;
+	background: colors.$surface;
+}
+
+.debug-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: spacing.$sm;
+	margin: spacing.$sm 0;
+}
+
 
 // titles above the board
 .title-container {

@@ -54,7 +54,8 @@ body {
 	margin-bottom: spacing.$sm;
 }
 
-.pair-header h2 {
+.pair-header h2,
+.pair-header h3 {
 	margin: 0;
 	font-size: 1.125rem;
 }
@@ -361,6 +362,73 @@ body {
 	font: inherit;
 	font-weight: 700;
 	cursor: pointer;
+}
+
+// Keep controls usable for games saved with the later variable-pair editor.
+.pairs-heading,
+.levels-overview-heading {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: spacing.$sm;
+}
+
+.pairs-heading h2,
+.pair-header h3 {
+	margin: 0;
+}
+
+.pairs-section,
+.optional-settings {
+	margin: spacing.$base 0;
+}
+
+.optional-settings {
+	display: block;
+}
+
+.optional-settings summary {
+	cursor: pointer;
+	font-weight: 700;
+}
+
+.optional-settings-content {
+	display: grid;
+	gap: spacing.$base;
+	margin-top: spacing.$base;
+}
+
+.optional-label {
+	margin-left: spacing.$sm;
+	font-weight: 400;
+}
+
+.pair-level-options {
+	display: flex;
+	flex-wrap: wrap;
+	gap: spacing.$sm;
+}
+
+.pair-level-option {
+	display: inline-flex;
+	align-items: center;
+	min-height: 2.75rem;
+}
+
+.character-count {
+	margin: spacing.$xs 0 0;
+	font-size: 0.875rem;
+}
+
+.character-count--invalid,
+.level-count-error {
+	color: colors.$mismatch;
+	font-weight: 700;
+}
+
+.level-count-error {
+	display: block;
 }
 
 .card-field textarea[aria-invalid='true'],

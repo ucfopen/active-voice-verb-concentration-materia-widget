@@ -17,12 +17,13 @@ for (const extension of ['.ts', '.tsx']) {
 	}
 }
 
-const { DEFAULT_SETTINGS, buildPairSchedule, defaultPairsPerLevel, emptyPairs, inferPairRule, parsePairs, parsePlayablePairs, parseSettings, serializePairs } = require('../src/game/qset.ts')
+const { DEFAULT_SETTINGS, buildPairSchedule, defaultPairsPerLevel, emptyPairs, inferPairRule, parsePairs, parsePlayablePairs, parseSettings, serializeExplicitPairs, serializePairs } = require('../src/game/qset.ts')
 const RoundComplete = require('../src/player/screens/RoundComplete.tsx').default
 const GameComplete = require('../src/player/screens/GameComplete.tsx').default
 const Instructions = require('../src/player/screens/Instructions.tsx').default
 const SettingInfo = require('../src/creator/SettingInfo.tsx').default
 const CreatorApp = require('../src/creator/App.tsx').default
+const ExplicitCreator = require('../src/creator/ExplicitCreator.tsx').default
 const PlayerApp = require('../src/player/App.tsx').default
 const { createRoundDeck, selectLevelPairs, shufflePairs } = require('../src/game/roundFlow.ts')
 
@@ -146,6 +147,122 @@ test('creator shows simple settings and preserves older custom schedules', () =>
 	const custom = renderToStaticMarkup(React.createElement(CreatorApp, { initialTitle: 'Example', initialPairs: pairs, initialSettings: customSettings }))
 	assert.match(custom, /custom pair count for each level: 2, 4, 4/)
 	assert.match(custom, /Replace with standard settings/)
+})
+
+test('explicit levels save and reload exact selected pairs in either mode', () => {
+	for (const mode of ['additive', 'separate']) {
+		const levels = mode === 'additive' ? [[0, 2], [0, 2, 4]] : [[0, 2], [1, 3]]
+		const saved = serializeExplicitPairs(pairs, 'Example', DEFAULT_SETTINGS, mode, levels)
+		const parsed = parseSettings(saved)
+		assert.equal(parsed.levelMode, mode)
+		assert.deepEqual(parsed.manualLevels, levels)
+		assert.deepEqual(parsed.pairsPerLevel, levels.map((level) => level.length))
+		assert.equal(parsePlayablePairs(saved, 3).length, 8)
+		for (const level of levels) {
+			const selected = level.map((index) => parsePairs(saved)[index])
+			const deck = createRoundDeck(selected.length, selected, () => 0)
+			assert.deepEqual(new Set(deck.map((card) => card.pairId)), new Set(selected.map((pair) => pair.id)))
+		}
+	}
+})
+
+test('explicit levels reject invalid references, sizes and broken carry-over', () => {
+	for (const levels of [[[0]], [[0, 0]], [[0, 8]], [[0, 1], [1, 2]], [[0, 1, 2, 3, 4, 5, 6, 7, 0]]]) {
+		assert.equal(parseSettings(serializeExplicitPairs(pairs, 'Example', DEFAULT_SETTINGS, 'additive', levels)), null)
+	}
+	assert.notEqual(parseSettings(serializeExplicitPairs(pairs, 'Example', DEFAULT_SETTINGS, 'separate', [[0, 1], [1, 2]])), null)
+})
+
+test('explicit levels allow a larger library but at most eight pairs per level', () => {
+	const library = Array.from({ length: 80 }, (_, index) => ({ id: `pair-${index + 1}`, itemId: null, left: `First ${index}`, right: `Match ${index}` }))
+	const saved = serializeExplicitPairs(library, 'Example', DEFAULT_SETTINGS, 'separate', [[0, 1], [78, 79]])
+	assert.equal(parsePlayablePairs(saved, 3).length, 80)
+	assert.equal(parsePlayablePairs(serializeExplicitPairs([...library, { id: 'pair-81', itemId: null, left: 'a', right: 'b' }], 'Example', DEFAULT_SETTINGS, 'separate', [[0, 1]]), 3), null)
+})
+
+test('manual creator shows pair library and exact level selections without a dot separator', () => {
+	const initialPairs = pairs.slice(0, 3)
+	const markup = renderToStaticMarkup(React.createElement(ExplicitCreator, { initialTitle: 'Example', initialPairs, initialSettings: DEFAULT_SETTINGS, initialLevels: [['pair-1', 'pair-3']], initialLevelMode: 'separate' }))
+	assert.match(markup, /Matching pairs/)
+	assert.match(markup, /Level 1/)
+	assert.match(markup, /Level 1: 2 pairs/)
+	assert.match(markup, /Choose separately/)
+	assert.match(markup, /Show in levels/)
+	assert.doesNotMatch(markup, /aria-labelledby="levels-heading"/)
+	assert.match(markup, /3 pairs in the library/)
+	assert.match(markup, /Each level can use 2 to 8 pairs/)
+	assert.match(markup, /1 pair is not used in any level/)
+	assert.match(markup, /Not used in any level/)
+	assert.match(markup, /<details class="game-settings optional-settings">/)
+	assert.doesNotMatch(markup, /\u00b7/)
+})
+
+test('additive games show each pair’s first level inside its editor', () => {
+	const initialPairs = pairs.slice(0, 3)
+	const markup = renderToStaticMarkup(React.createElement(ExplicitCreator, {
+		initialTitle: 'Example', initialPairs, initialSettings: DEFAULT_SETTINGS,
+		initialLevels: [['pair-1', 'pair-2'], ['pair-1', 'pair-2', 'pair-3']], initialLevelMode: 'additive',
+	}))
+	assert.match(markup, /First appears in/)
+	assert.match(markup, /name="first-level-pair-3"/)
+	assert.match(markup, /Level 2: 3 pairs/)
+	assert.match(markup, /It will also appear in later levels/)
+})
+
+test('creator explains the whole-game limit for additive levels with a larger library', () => {
+	const library = Array.from({ length: 9 }, (_, index) => ({ id: `pair-${index + 1}`, itemId: null, left: `First ${index}`, right: `Match ${index}` }))
+	const props = { initialTitle: 'Example', initialPairs: library, initialSettings: DEFAULT_SETTINGS, initialLevels: [['pair-1', 'pair-2']] }
+	const additive = renderToStaticMarkup(React.createElement(ExplicitCreator, { ...props, initialLevelMode: 'additive' }))
+	const separate = renderToStaticMarkup(React.createElement(ExplicitCreator, { ...props, initialLevelMode: 'separate' }))
+	assert.match(additive, /at most 8 different pairs can appear across the game/)
+	assert.match(additive, /7 pairs are not used in any level/)
+	assert.doesNotMatch(separate, /at most 8 different pairs can appear across the game/)
+})
+
+test('variable pair lists save and play when the schedule fits the available pairs', () => {
+	for (const count of [2, 3, 5, 8]) {
+		const pairRule = { startingPairs: 2, increase: 1 }
+		const settings = { ...DEFAULT_SETTINGS, pairRule, pairsPerLevel: buildPairSchedule(6, pairRule, count) }
+		const saved = serializePairs(pairs.slice(0, count), 'Example', settings)
+		assert.deepEqual(parseSettings(saved), settings)
+		assert.equal(parsePlayablePairs(saved, 2).length, count)
+		assert.equal(settings.pairsPerLevel.at(-1), Math.min(count, 7))
+		assert.equal(createRoundDeck(settings.pairsPerLevel.at(-1), parsePairs(saved)).length, Math.min(count, 7) * 2)
+	}
+})
+
+test('invalid pair counts and schedules that require unavailable pairs are rejected', () => {
+	const validRule = { startingPairs: 2, increase: 1 }
+	for (const count of [0, 1]) {
+		const saved = serializePairs(pairs.slice(0, count), 'Example', { ...DEFAULT_SETTINGS, pairRule: validRule, pairsPerLevel: [2, 2, 2, 2, 2, 2] })
+		assert.equal(parsePlayablePairs(saved, 2), null)
+	}
+	const tooFew = serializePairs(pairs.slice(0, 3), 'Example', DEFAULT_SETTINGS)
+	assert.equal(parsePlayablePairs(tooFew, 2), null)
+	assert.equal(parsePairs({ ...legacy, items: legacy.items.slice(0, 3) }), null)
+})
+
+test('pair editor displays character limits without truncating older card text', () => {
+	const longText = 'x'.repeat(501)
+	const olderPairs = pairs.map((pair, index) => index === 0 ? { ...pair, left: longText } : pair)
+	const oldQset = { ...legacy, items: serializePairs(olderPairs, 'Example', DEFAULT_SETTINGS).items }
+	assert.equal(parsePlayablePairs(oldQset, 1)[0].left, longText)
+	const markup = renderToStaticMarkup(React.createElement(CreatorApp, { initialTitle: 'Example', initialPairs: olderPairs, initialSettings: DEFAULT_SETTINGS }))
+	assert.match(markup, /501 \/ 500/)
+	assert.match(markup, /Shorten this card to 500 characters or fewer/)
+	assert.match(markup, /maxlength="500"/i)
+	assert.match(markup, new RegExp(longText))
+	const variableMarkup = renderToStaticMarkup(React.createElement(CreatorApp, { initialTitle: 'Example', initialPairs: olderPairs.slice(0, 3), initialSettings: DEFAULT_SETTINGS }))
+	assert.match(variableMarkup, /Remove pair 1/)
+	assert.match(variableMarkup, /Add a pair/)
+})
+
+test('the standard creator uses the original eight-pair layout with game settings', () => {
+	const markup = renderToStaticMarkup(React.createElement(CreatorApp, { initialTitle: 'Example', initialPairs: pairs, initialSettings: DEFAULT_SETTINGS }))
+	assert.match(markup, /Enter eight matching pairs/)
+	assert.match(markup, /Game settings/)
+	assert.equal((markup.match(/class="pair-editor"/g) || []).length, 8)
+	assert.doesNotMatch(markup, /Add a pair|Remove pair 1|First appears in/)
 })
 
 test('older saved games preserve their original pair introduction order', () => {
