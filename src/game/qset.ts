@@ -6,14 +6,58 @@ export const QSET_VERSION = 2
 export const MIN_MISMATCH_SECONDS = 1
 export const MAX_MISMATCH_SECONDS = 10
 export const DEFAULT_MISMATCH_SECONDS = 3
+export const MIN_LEVEL_COUNT = 1
+export const MAX_LEVEL_COUNT = 10
+export const DEFAULT_LEVEL_COUNT = 6
+export const MIN_PAIRS_PER_LEVEL = 2
+export const MAX_PAIRS_PER_LEVEL = PAIR_COUNT
+export const MAX_PAIR_INCREASE = MAX_PAIRS_PER_LEVEL - MIN_PAIRS_PER_LEVEL
+
+export interface PairRule {
+	startingPairs: number
+	increase: number
+}
+
+export function buildPairSchedule(levelCount: number, rule: PairRule): number[] {
+	return Array.from({ length: levelCount }, (_, index) => Math.min(MAX_PAIRS_PER_LEVEL, rule.startingPairs + index * rule.increase))
+}
+
+export function defaultPairsPerLevel(levelCount: number): number[] {
+	return buildPairSchedule(levelCount, { startingPairs: 3, increase: 1 })
+}
+
+export function isValidPairSchedule(schedule: unknown, levelCount: number): boolean {
+	return Array.isArray(schedule) && schedule.length === levelCount && schedule.every((count, index) =>
+		Number.isInteger(count) && count >= MIN_PAIRS_PER_LEVEL && count <= MAX_PAIRS_PER_LEVEL &&
+		(index === 0 || count >= schedule[index - 1]),
+	)
+}
+
+/** Return null for older custom schedules that cannot be represented by one rule. */
+export function inferPairRule(schedule: number[]): PairRule | null {
+	if (!isValidPairSchedule(schedule, schedule.length) || !schedule.length) return null
+	const increase = schedule.length === 1 ? 1 : schedule[1] - schedule[0]
+	const rule = { startingPairs: schedule[0], increase }
+	if (increase < 0 || increase > MAX_PAIR_INCREASE) return null
+	return buildPairSchedule(schedule.length, rule).every((count, index) => count === schedule[index]) ? rule : null
+}
 
 export interface GameSettings {
 	showTimer: boolean
 	// Null preserves the original behavior: hide when another card is selected.
 	mismatchHideSeconds: number | null
+	levelCount: number
+	pairsPerLevel: number[]
+	pairOrder: 'ordered' | 'random'
+	pairSelection: 'cumulative' | 'random'
+	pairRule: PairRule | null
 }
 
-export const DEFAULT_SETTINGS: GameSettings = { showTimer: true, mismatchHideSeconds: null }
+export const DEFAULT_SETTINGS: GameSettings = {
+	showTimer: true, mismatchHideSeconds: null, levelCount: DEFAULT_LEVEL_COUNT,
+	pairsPerLevel: defaultPairsPerLevel(DEFAULT_LEVEL_COUNT), pairOrder: 'random',
+	pairSelection: 'cumulative', pairRule: { startingPairs: 3, increase: 1 },
+}
 
 export function isSupportedQsetVersion(version: unknown): boolean {
 	return version === 1 || version === '1' || version === QSET_VERSION || version === String(QSET_VERSION)
@@ -24,12 +68,32 @@ export function parseSettings(qset: Materia.Qset): GameSettings | null {
 	if (qset && typeof qset === 'object' && !Array.isArray(qset) && Object.keys(qset).length === 0) {
 		return { ...DEFAULT_SETTINGS }
 	}
-	if (qset?.options?.format === LEGACY_QSET_FORMAT) return { ...DEFAULT_SETTINGS }
+	if (qset?.options?.format === LEGACY_QSET_FORMAT) return { ...DEFAULT_SETTINGS, pairOrder: 'ordered' }
 	if (qset?.options?.format !== QSET_FORMAT || typeof qset.options.settings?.showTimer !== 'boolean') return null
 	const mismatchHideSeconds = qset.options.settings.mismatchHideSeconds ?? null
 	if (mismatchHideSeconds !== null && (!Number.isInteger(mismatchHideSeconds) ||
 		mismatchHideSeconds < MIN_MISMATCH_SECONDS || mismatchHideSeconds > MAX_MISMATCH_SECONDS)) return null
-	return { showTimer: qset.options.settings.showTimer, mismatchHideSeconds }
+	const levelCount = qset.options.settings.levelCount === undefined ? DEFAULT_LEVEL_COUNT : qset.options.settings.levelCount
+	if (!Number.isInteger(levelCount) || levelCount < MIN_LEVEL_COUNT || levelCount > MAX_LEVEL_COUNT) return null
+	const pairsPerLevel = qset.options.settings.pairsPerLevel === undefined
+		? defaultPairsPerLevel(levelCount) : qset.options.settings.pairsPerLevel
+	if (!isValidPairSchedule(pairsPerLevel, levelCount)) return null
+	const pairOrder = qset.options.settings.pairOrder === undefined ? 'ordered' : qset.options.settings.pairOrder
+	if (pairOrder !== 'ordered' && pairOrder !== 'random') return null
+	const pairSelection = qset.options.settings.pairSelection === undefined ? 'cumulative' : qset.options.settings.pairSelection
+	if (pairSelection !== 'cumulative' && pairSelection !== 'random') return null
+	const savedRule = qset.options.settings.pairRule
+	let pairRule: PairRule | null = null
+	if (savedRule === undefined) {
+		pairRule = inferPairRule(pairsPerLevel)
+	} else if (savedRule !== null) {
+		if (typeof savedRule !== 'object' || !Number.isInteger(savedRule.startingPairs) ||
+			savedRule.startingPairs < MIN_PAIRS_PER_LEVEL || savedRule.startingPairs > MAX_PAIRS_PER_LEVEL ||
+			!Number.isInteger(savedRule.increase) || savedRule.increase < 0 || savedRule.increase > MAX_PAIR_INCREASE) return null
+		pairRule = { startingPairs: savedRule.startingPairs, increase: savedRule.increase }
+		if (!buildPairSchedule(levelCount, pairRule).every((count, index) => count === pairsPerLevel[index])) return null
+	}
+	return { showTimer: qset.options.settings.showTimer, mismatchHideSeconds, levelCount, pairsPerLevel: [...pairsPerLevel], pairOrder, pairSelection, pairRule }
 }
 
 export function getGameTitle(qset: Materia.Qset | null | undefined, instanceTitle: unknown): string {

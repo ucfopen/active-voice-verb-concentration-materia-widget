@@ -7,12 +7,10 @@ import RoundComplete from './screens/RoundComplete'
 import RoundAnswers from './screens/RoundAnswers'
 import Instructions from './screens/Instructions'
 import GameComplete from './screens/GameComplete'
-import type { RoundAnswerCard } from '../game/roundFlow'
+import { shufflePairs, type RoundAnswerCard } from '../game/roundFlow'
 import type { GameSettings, Pair } from '../game/qset'
 
 type Screen = 'instructions' | 'playing' | 'finishing' | 'round-complete' | 'answers' | 'game-complete'
-
-const ROUND_COUNT = 6
 
 interface AppProps {
 	title: string
@@ -26,6 +24,7 @@ export default function App({ title, pairs, settings }: AppProps) {
 	const [elapsedSeconds, setElapsedSeconds] = useState(0)
 	const [levelTimes, setLevelTimes] = useState<number[]>([])
 	const [roundAnswers, setRoundAnswers] = useState<RoundAnswerCard[]>([])
+	const [gamePairs, setGamePairs] = useState<Pair[]>(() => settings.pairOrder === 'random' ? shufflePairs(pairs) : pairs)
 	const roundStartedAt = useRef<number | null>(null)
 	const scoreSubmitted = useRef(false)
 	const answersNextButton = useRef<HTMLButtonElement>(null)
@@ -61,7 +60,7 @@ export default function App({ title, pairs, settings }: AppProps) {
 		setElapsedSeconds(duration)
 		setRoundAnswers(answers)
 		setLevelTimes((times) => [...times, duration])
-		if (currentRound >= ROUND_COUNT && !scoreSubmitted.current) {
+		if (currentRound >= settings.levelCount && !scoreSubmitted.current) {
 			Materia.Score.submitFinalScoreFromClient(0, '', 100)
 			Materia.Engine.end(false)
 			scoreSubmitted.current = true
@@ -70,7 +69,7 @@ export default function App({ title, pairs, settings }: AppProps) {
 	}
 
 	function handleNextLevel() {
-		if (currentRound >= ROUND_COUNT) {
+		if (currentRound >= settings.levelCount) {
 			setScreen('game-complete')
 			return
 		}
@@ -85,6 +84,7 @@ export default function App({ title, pairs, settings }: AppProps) {
 	function handlePlayAgain() {
 		setLevelTimes([])
 		setRoundAnswers([])
+		setGamePairs(settings.pairOrder === 'random' ? shufflePairs(pairs) : pairs)
 		startRound(1)
 	}
 
@@ -104,7 +104,7 @@ export default function App({ title, pairs, settings }: AppProps) {
 							onClick={handleNextLevel}
 							type="button"
 						>
-							{currentRound >= ROUND_COUNT ? 'See Results' : 'Next Level'}
+							{currentRound >= settings.levelCount ? 'See Results' : 'Next Level'}
 							<span className="material-symbols-outlined button-icon" aria-hidden="true">
 								arrow_forward
 							</span>
@@ -113,17 +113,19 @@ export default function App({ title, pairs, settings }: AppProps) {
 					</>
 				)}
 				<RoundBar
-					rounds={ROUND_COUNT}
+					rounds={settings.levelCount}
 					currentRound={screen === 'instructions' ? 0 : currentRound}
 					roundComplete={screen === 'finishing' || screen === 'round-complete' || screen === 'answers' || screen === 'game-complete'}
 				/>
 			</div>
-			{screen === 'instructions' && <Instructions mismatchHideSeconds={settings.mismatchHideSeconds} onStart={() => startRound(1)} />}
+			{screen === 'instructions' && <Instructions levelCount={settings.levelCount} pairSelection={settings.pairSelection} mismatchHideSeconds={settings.mismatchHideSeconds} onStart={() => startRound(1)} />}
 			{(screen === 'playing' || screen === 'finishing' || screen === 'round-complete') && (
 				<GameScreen
 					key={currentRound}
 					round={currentRound}
-					pairs={pairs}
+					pairs={gamePairs}
+					pairCount={settings.pairsPerLevel[currentRound - 1]}
+					pairSelection={settings.pairSelection}
 					mismatchHideSeconds={settings.mismatchHideSeconds}
 					onRoundMatched={handleRoundMatched}
 					onRoundReady={() => setScreen('round-complete')}
@@ -135,7 +137,7 @@ export default function App({ title, pairs, settings }: AppProps) {
 					minutes={Math.floor(elapsedSeconds / 60)}
 					seconds={elapsedSeconds % 60}
 					showTimer={settings.showTimer}
-					isFinalRound={currentRound >= ROUND_COUNT}
+					isFinalRound={currentRound >= settings.levelCount}
 					onViewAnswers={handleViewAnswers}
 					onNextLevel={handleNextLevel}
 				/>

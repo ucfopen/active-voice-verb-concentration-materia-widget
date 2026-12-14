@@ -1,6 +1,6 @@
 import Board from '../components/Board'
 
-export default function Instructions({ onStart, mismatchHideSeconds }: { onStart: () => void, mismatchHideSeconds: number | null }) {
+export default function Instructions({ onStart, mismatchHideSeconds, levelCount, pairSelection }: { onStart: () => void, mismatchHideSeconds: number | null, levelCount: number, pairSelection: 'cumulative' | 'random' }) {
 	return (
 		<Board variant="content" label="Game instructions">
 			<section className="instructions-screen" aria-labelledby="instructions-title">
@@ -14,7 +14,7 @@ export default function Instructions({ onStart, mismatchHideSeconds }: { onStart
 								: `Non-matches flip back after ${mismatchHideSeconds} ${mismatchHideSeconds === 1 ? 'second' : 'seconds'}, or when you choose another card.`}
 						</li>
 						<li>Select a card marked “Click to read more” to see its full text.</li>
-						<li>Complete all six rounds. Each round adds another pair.</li>
+						<li>{levelCount === 1 ? 'Complete the level to finish the game.' : `Complete all ${levelCount} levels. ${pairSelection === 'random' ? 'Pairs are chosen at random for each level and may repeat.' : 'Pairs carry over from one level to the next.'}`}</li>
 						<li>There is no time or attempt limit.</li>
 					</ul>
 					<button className="button button-primary" onClick={onStart} type="button">

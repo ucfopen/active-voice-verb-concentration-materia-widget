@@ -1,19 +1,21 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Board from '../components/Board'
 import Card from '../components/Card'
-import { createRoundDeck, type PlayingCard, type RoundAnswerCard } from '../../game/roundFlow'
+import { createRoundDeck, selectLevelPairs, type PlayingCard, type RoundAnswerCard } from '../../game/roundFlow'
 import type { Pair } from '../../game/qset'
 
 interface GameScreenProps {
 	round: number
 	pairs: Pair[]
+	pairCount: number
+	pairSelection: 'cumulative' | 'random'
 	mismatchHideSeconds: number | null
 	onRoundMatched: (answers: RoundAnswerCard[]) => void
 	onRoundReady: () => void
 }
 
-export default function GameScreen({ round, pairs, mismatchHideSeconds, onRoundMatched, onRoundReady }: GameScreenProps) {
-	const [cards, setCards] = useState<PlayingCard[]>(() => createRoundDeck(round, pairs))
+export default function GameScreen({ round, pairs, pairCount, pairSelection, mismatchHideSeconds, onRoundMatched, onRoundReady }: GameScreenProps) {
+	const [cards, setCards] = useState<PlayingCard[]>(() => createRoundDeck(pairCount, selectLevelPairs(pairs, pairSelection)))
 	const [selectedCardIds, setSelectedCardIds] = useState<string[]>([])
 	const [feedback, setFeedback] = useState('')
 	const [lastComparison, setLastComparison] = useState('')
