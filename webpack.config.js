@@ -27,6 +27,12 @@ entries['creator'] = [
 	path.join(__dirname, 'src', 'creator', 'styles', 'creator.scss'),
 ]
 
+entries['scoreScreen'] = [
+	path.join(srcPath, 'scoreScreen.html'),
+	path.join(srcPath, 'scoreScreen.js'),
+	path.join(srcPath, 'scoreScreen.scss'),
+]
+
 const moduleRules = [
 	rules.loaderDoNothingToJs,
 	rules.loaderCompileCoffee,

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Concentration score</title>
+		<link rel="stylesheet" href="scoreScreen.css" />
+		<script src="materia.scorecore.js"></script>
+		<script src="scoreScreen.js" defer></script>
+	</head>
+	<body>
+		<main class="score-screen" aria-labelledby="score-title">
+			<h1 id="score-title">Game complete</h1>
+			<p id="completion-message">Your result is ready.</p>
+			<section class="score-card" aria-labelledby="final-score-label">
+				<h2 id="final-score-label">Final score</h2>
+				<p id="final-score" class="final-score" role="status" aria-live="polite">Loading score…</p>
+			</section>
+		</main>
+	</body>
+</html>

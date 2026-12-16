@@ -3,7 +3,6 @@ import Board from '../components/Board'
 import Card from '../components/Card'
 import { createRoundDeck, selectLevelPairs, type PlayingCard, type RoundAnswerCard } from '../../game/roundFlow'
 import type { Pair } from '../../game/qset'
-import { completeDebugDeck } from '../debug'
 
 interface GameScreenProps {
 	round: number
@@ -13,11 +12,11 @@ interface GameScreenProps {
 	mismatchHideSeconds: number | null
 	onRoundMatched: (answers: RoundAnswerCard[]) => void
 	onRoundReady: () => void
-	debug?: boolean
-	onRestartRound?: () => void
+	onTurn?: () => void
+	onMiss?: () => void
 }
 
-export default function GameScreen({ round, pairs, pairCount, pairSelection, mismatchHideSeconds, onRoundMatched, onRoundReady, debug = false, onRestartRound }: GameScreenProps) {
+export default function GameScreen({ round, pairs, pairCount, pairSelection, mismatchHideSeconds, onRoundMatched, onRoundReady, onTurn, onMiss }: GameScreenProps) {
 	const [cards, setCards] = useState<PlayingCard[]>(() => createRoundDeck(pairCount, selectLevelPairs(pairs, pairSelection)))
 	const [selectedCardIds, setSelectedCardIds] = useState<string[]>([])
 	const [feedback, setFeedback] = useState('')
@@ -103,6 +102,7 @@ export default function GameScreen({ round, pairs, pairCount, pairSelection, mis
 		const firstCardId = selectedCardIds[0]
 		const firstCard = cards.find((card) => card.id === firstCardId)
 		if (!firstCard) return
+		onTurn?.()
 		const firstCardNumber = cards.findIndex((card) => card.id === firstCardId) + 1
 
 		if (firstCard.pairId === clickedCard.pairId) {
@@ -130,43 +130,15 @@ export default function GameScreen({ round, pairs, pairCount, pairSelection, mis
 
 		setCards(nextCards)
 		setSelectedCardIds([firstCardId, cardId])
+		onMiss?.()
 		setFeedback(`Card ${cardNumber} turned face up. No match. ${mismatchHideSeconds === null
 			? 'Select another hidden card to continue.'
 			: `Cards will turn face down after ${mismatchHideSeconds} ${mismatchHideSeconds === 1 ? 'second' : 'seconds'}, or when you select another card.`}`)
 		setLastComparison(`No match. Card ${firstCardNumber}: ${firstCard.content}. Card ${cardNumber}: ${clickedCard.content}.`)
 	}
 
-	function handleDebugComplete() {
-		if (roundMatched) return
-		if (mismatchTimeout.current !== null) {
-			window.clearTimeout(mismatchTimeout.current)
-			mismatchTimeout.current = null
-		}
-		const completedCards = completeDebugDeck(cards)
-		setSelectedCardIds([])
-		setCards(completedCards)
-		onRoundMatched(completedCards.map((card) => ({ content: card.content, matchNumber: card.matchNumber! })))
-	}
-
 	return (
 		<>
-		{debug && (
-			<aside className="debug-controls" aria-label="Debug controls">
-				<strong>Debug controls — scores are not submitted</strong>
-				<div className="debug-actions">
-					<button type="button" onClick={onRestartRound}>Restart level</button>
-					<button type="button" onClick={handleDebugComplete}>Complete level</button>
-				</div>
-				<details>
-					<summary>Show matching card numbers</summary>
-					<ul>
-						{Array.from(new Set(cards.map((card) => card.pairId))).map((pairId, index) => (
-							<li key={pairId}>Pair {index + 1}: cards {cards.map((card, cardIndex) => card.pairId === pairId ? cardIndex + 1 : null).filter((number) => number !== null).join(' and ')}</li>
-						))}
-					</ul>
-				</details>
-			</aside>
-		)}
 		<Board
 			ref={boardRef}
 			label={`Round ${round} game board. ${matchedPairs} of ${cards.length / 2} pairs matched.`}

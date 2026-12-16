@@ -20,6 +20,7 @@ for (const extension of ['.ts', '.tsx']) {
 const { DEFAULT_SETTINGS, buildPairSchedule, defaultPairsPerLevel, emptyPairs, inferPairRule, parsePairs, parsePlayablePairs, parseSettings, serializeExplicitPairs, serializePairs } = require('../src/game/qset.ts')
 const RoundComplete = require('../src/player/screens/RoundComplete.tsx').default
 const GameComplete = require('../src/player/screens/GameComplete.tsx').default
+const GameCounters = require('../src/player/components/GameCounters.tsx').default
 const Instructions = require('../src/player/screens/Instructions.tsx').default
 const SettingInfo = require('../src/creator/SettingInfo.tsx').default
 const CreatorApp = require('../src/creator/App.tsx').default
@@ -56,6 +57,21 @@ test('timer preference survives save and load for both values', () => {
 		assert.deepEqual(parseSettings(saved), { ...DEFAULT_SETTINGS, showTimer })
 		assert.equal(parsePlayablePairs(saved, 2).length, 8)
 	}
+})
+
+test('legacy miss-scoring options are ignored; games use completion-only credit', () => {
+	const oldAutomatic = serializePairs(pairs, 'Example', DEFAULT_SETTINGS)
+	oldAutomatic.options.settings.scoringMode = 'attempts'
+	oldAutomatic.options.settings.freeMismatchesPerPair = 5
+	assert.deepEqual(parseSettings(oldAutomatic), DEFAULT_SETTINGS)
+
+	const oldExplicit = serializeExplicitPairs(pairs, 'Example', DEFAULT_SETTINGS, 'separate', [[0, 1]])
+	oldExplicit.options.settings.scoringMode = 'attempts'
+	oldExplicit.options.settings.freeMismatchesPerLevel = 5
+	const parsedExplicit = parseSettings(oldExplicit)
+	assert.ok(parsedExplicit)
+	assert.equal('scoringMode' in parsedExplicit, false)
+	assert.equal('freeMismatchesPerPair' in parsedExplicit, false)
 })
 
 test('mismatch delay supports previous games and the full allowed range', () => {
@@ -147,6 +163,16 @@ test('creator shows simple settings and preserves older custom schedules', () =>
 	const custom = renderToStaticMarkup(React.createElement(CreatorApp, { initialTitle: 'Example', initialPairs: pairs, initialSettings: customSettings }))
 	assert.match(custom, /custom pair count for each level: 2, 4, 4/)
 	assert.match(custom, /Replace with standard settings/)
+})
+
+test('both creator flows do not offer miss-based grading', () => {
+	const completion = renderToStaticMarkup(React.createElement(CreatorApp, { initialTitle: 'Example', initialPairs: pairs, initialSettings: DEFAULT_SETTINGS }))
+	assert.doesNotMatch(completion, /Score based on mismatches|free-mismatches|attempt-scoring/)
+	const explicit = renderToStaticMarkup(React.createElement(ExplicitCreator, {
+		initialTitle: 'Example', initialPairs: pairs.slice(0, 3), initialSettings: DEFAULT_SETTINGS,
+		initialLevels: [['pair-1', 'pair-2']], initialLevelMode: 'separate',
+	}))
+	assert.doesNotMatch(explicit, /Score based on mismatches|free-mismatches|attempt-scoring/)
 })
 
 test('explicit levels save and reload exact selected pairs in either mode', () => {
@@ -259,7 +285,8 @@ test('pair editor displays character limits without truncating older card text',
 
 test('the standard creator uses the original eight-pair layout with game settings', () => {
 	const markup = renderToStaticMarkup(React.createElement(CreatorApp, { initialTitle: 'Example', initialPairs: pairs, initialSettings: DEFAULT_SETTINGS }))
-	assert.match(markup, /Enter eight matching pairs/)
+	assert.doesNotMatch(markup, /Enter matching pairs for your game/)
+	assert.doesNotMatch(markup, /Enter eight matching pairs/)
 	assert.match(markup, /Game settings/)
 	assert.equal((markup.match(/class="pair-editor"/g) || []).length, 8)
 	assert.doesNotMatch(markup, /Add a pair|Remove pair 1|First appears in/)
@@ -313,7 +340,7 @@ test('malformed settings and unsupported versions are rejected', () => {
 
 test('round completion and results hide all time readouts when disabled', () => {
 	const roundProps = { level: 1, minutes: 1, seconds: 23, isFinalRound: false, onViewAnswers() {}, onNextLevel() {} }
-	const resultProps = { levelTimes: [83], onPlayAgain() {} }
+	const resultProps = { levelTimes: [83, 120], levelTurns: [5, 6], levelMisses: [2, 1], onViewScore() {} }
 	const hiddenRound = renderToStaticMarkup(React.createElement(RoundComplete, { ...roundProps, showTimer: false }))
 	const visibleRound = renderToStaticMarkup(React.createElement(RoundComplete, { ...roundProps, showTimer: true }))
 	const hiddenResults = renderToStaticMarkup(React.createElement(GameComplete, { ...resultProps, showTimer: false }))
@@ -321,6 +348,31 @@ test('round completion and results hide all time readouts when disabled', () => 
 	assert.match(hiddenRound, /You finished Level 1\./)
 	assert.doesNotMatch(hiddenRound, /seconds|minute/)
 	assert.match(visibleRound, /23 seconds/)
-	assert.doesNotMatch(hiddenResults, /Time for each level|1:23/)
+	assert.doesNotMatch(hiddenResults, /<th[^>]*>Time<\/th>|1:23|3:23/)
+	assert.match(hiddenResults, /<th scope="row">Total<\/th>/)
+	assert.match(hiddenResults, /<td>11<\/td><td>3<\/td>/)
 	assert.match(visibleResults, /1:23/)
+	assert.match(visibleResults, /2:00/)
+	assert.match(visibleResults, /3:23/)
+	assert.match(visibleResults, /<td>11<\/td><td>3<\/td>/)
+	assert.match(visibleResults, /View Score/)
+	assert.doesNotMatch(visibleResults, /Play Again/)
+})
+
+test('live game counters clearly report turns and misses', () => {
+	const markup = renderToStaticMarkup(React.createElement(GameCounters, { turns: 7, misses: 3 }))
+	assert.match(markup, /Turns/)
+	assert.match(markup, /Misses/)
+	assert.match(markup, /<dd>7<\/dd>/)
+	assert.match(markup, /<dd>3<\/dd>/)
+})
+
+test('instructions define turns and misses', () => {
+	const markup = renderToStaticMarkup(React.createElement(Instructions, {
+		levelCount: 6, pairSelection: 'cumulative', mismatchHideSeconds: null,
+		onStart() {},
+	}))
+	assert.match(markup, /A turn is one comparison of two cards/)
+	assert.match(markup, /A miss is a comparison that is not a match/)
+	assert.doesNotMatch(markup, /These counts do not reduce your score/)
 })

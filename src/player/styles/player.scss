@@ -26,21 +26,6 @@ body {
 	background-color: colors.$app-background;
 }
 
-.debug-controls {
-	width: sizing.$layout-width;
-	padding: spacing.$sm;
-	border: 2px dashed colors.$primary;
-	background: colors.$surface;
-}
-
-.debug-actions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: spacing.$sm;
-	margin: spacing.$sm 0;
-}
-
-
 // titles above the board
 .title-container {
 	width: sizing.$layout-width;
@@ -82,6 +67,32 @@ body {
 	align-items: center;
 	justify-content: space-between;
 	gap: spacing.$sm;
+}
+
+.game-status {
+	display: flex;
+	align-items: center;
+	gap: spacing.$sm;
+}
+
+.game-counters {
+	display: flex;
+	align-items: center;
+	gap: spacing.$sm;
+	margin: 0;
+}
+
+.game-counter dt,
+.game-counter dd {
+	margin: 0;
+}
+
+.game-counter dt {
+	font-weight: 400;
+}
+
+.game-counter dd {
+	font-weight: 700;
 }
 
 .timer {
@@ -251,10 +262,6 @@ body {
 	gap: spacing.$xl;
 }
 
-.game-complete-content--no-times {
-	grid-template-columns: minmax(0, 1fr);
-}
-
 .level-times {
 	width: 100%;
 	border: sizing.$border-medium solid colors.$border;
@@ -265,7 +272,6 @@ body {
 
 .level-times th,
 .level-times td {
-	width: 50%;
 	padding: spacing.$sm;
 }
 
@@ -275,6 +281,11 @@ body {
 
 .level-times tbody th {
 	border-right: sizing.$border-thin solid colors.$border;
+}
+
+.level-times tfoot {
+	border-top: sizing.$border-medium solid colors.$border;
+	font-weight: 700;
 }
 
 .game-complete-message {
@@ -401,7 +412,7 @@ body {
 
 // Subtle textures distinguish pairs without relying on color, while keeping
 // the card text readable against the light pair surfaces.
-$pair-pattern-ink: rgba(88, 43, 34, 0.14);
+$pair-pattern-ink: rgba(88, 43, 34, 0.08);
 
 .card-revealed--matched[data-match-number='1'] {
 	--pair-accent: #186332;
@@ -728,10 +739,16 @@ $pair-pattern-ink: rgba(88, 43, 34, 0.14);
 		display: contents;
 	}
 
-.timer {
+	.game-status {
 		grid-area: timer;
-		justify-self: start;
-		margin-left: spacing.$sm;
+		justify-self: stretch;
+		justify-content: space-between;
+		min-width: 0;
+		padding-inline: spacing.$sm;
+	}
+
+.timer {
+		min-width: 0;
 	}
 
 	.round-bar {
@@ -823,6 +840,16 @@ $pair-pattern-ink: rgba(88, 43, 34, 0.14);
 		height: sizing.$control-height-compact;
 		gap: spacing.$xs;
 		padding-inline: spacing.$sm;
+	}
+
+	.game-counters {
+		gap: spacing.$xs;
+	}
+
+	.game-counter {
+		gap: spacing.$xs;
+		padding-inline: spacing.$xs;
+		font-size: type.$caption;
 	}
 
 	.toolbar-action {

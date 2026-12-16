@@ -4,7 +4,6 @@ import App from './App'
 import Board from './components/Board'
 import Title from './components/Title'
 import { getGameTitle, parsePlayablePairs, parseSettings } from '../game/qset'
-import { isWindowDebugEnabled } from './debug'
 import './styles/player.scss'
 
 const rootElement = document.getElementById('root')
@@ -23,7 +22,7 @@ Materia.Engine.start({
 		root.render(
 			<StrictMode>
 				{pairs && settings ? (
-					<App title={title} pairs={pairs} settings={settings} debug={isWindowDebugEnabled(window)} />
+					<App title={title} pairs={pairs} settings={settings} />
 				) : (
 					<main className="app">
 						<Title title={title} />

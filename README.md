@@ -15,8 +15,6 @@ In a production evironment, Active Voice Verb Concentration is installed to your
 
 Active Voice Verb Concentration uses the Materia Widget Development Kit for location development. Check out [the docs for the MDK](https://ucfopen.github.io/Materia-Docs/develop/materia-widget-development-kit.html) to learn more about starting up the local express environment.
 
-To test the player faster, open the local player with `?debug=1`, for example `http://localhost:8118/embed/demo?debug=1` (use `&debug=1` if the URL already has a query string). During a level, debug controls can show matching card numbers, restart the level, or complete it. Debug mode does not submit a score or end the Materia session. The controls are unavailable on non-local hosts.
-
 ### Installation to Materia
 
 Widget installation options are covered in the [Installing Widgets](https://ucfopen.github.io/Materia-Docs/admin/installing-widgets.html) section of the Materia Docs.

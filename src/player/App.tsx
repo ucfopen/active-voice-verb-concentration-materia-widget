@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import RoundBar from './components/RoundBar'
+import GameCounters from './components/GameCounters'
 import Timer from './components/Timer'
 import Title from './components/Title'
 import GameScreen from './screens/GameScreen'
@@ -16,20 +17,21 @@ interface AppProps {
 	title: string
 	pairs: Pair[]
 	settings: GameSettings
-	debug?: boolean
 }
 
-export default function App({ title, pairs, settings, debug = false }: AppProps) {
+export default function App({ title, pairs, settings }: AppProps) {
 	const [screen, setScreen] = useState<Screen>('instructions')
 	const [currentRound, setCurrentRound] = useState(1)
 	const [elapsedSeconds, setElapsedSeconds] = useState(0)
 	const [levelTimes, setLevelTimes] = useState<number[]>([])
+	const [turnsByLevel, setTurnsByLevel] = useState<Record<number, number>>({})
+	const [missesByLevel, setMissesByLevel] = useState<Record<number, number>>({})
 	const [roundAnswers, setRoundAnswers] = useState<RoundAnswerCard[]>([])
-	const [gamePairs, setGamePairs] = useState<Pair[]>(() => settings.pairOrder === 'random' ? shufflePairs(pairs) : pairs)
-	const [roundAttempt, setRoundAttempt] = useState(0)
+	const [gamePairs] = useState<Pair[]>(() => settings.pairOrder === 'random' ? shufflePairs(pairs) : pairs)
 	const roundStartedAt = useRef<number | null>(null)
-	const scoreSubmitted = useRef(false)
 	const answersNextButton = useRef<HTMLButtonElement>(null)
+	const levelTurns = Array.from({ length: settings.levelCount }, (_, index) => turnsByLevel[index + 1] ?? 0)
+	const levelMisses = Array.from({ length: settings.levelCount }, (_, index) => missesByLevel[index + 1] ?? 0)
 
 	useEffect(() => {
 		if (screen === 'answers') answersNextButton.current?.focus()
@@ -62,11 +64,6 @@ export default function App({ title, pairs, settings, debug = false }: AppProps)
 		setElapsedSeconds(duration)
 		setRoundAnswers(answers)
 		setLevelTimes((times) => [...times, duration])
-		if (!debug && currentRound >= settings.levelCount && !scoreSubmitted.current) {
-			Materia.Score.submitFinalScoreFromClient(0, '', 100)
-			Materia.Engine.end(false)
-			scoreSubmitted.current = true
-		}
 		setScreen('finishing')
 	}
 
@@ -83,20 +80,18 @@ export default function App({ title, pairs, settings, debug = false }: AppProps)
 		setScreen('answers')
 	}
 
-	function handlePlayAgain() {
-		setLevelTimes([])
-		setRoundAnswers([])
-		setGamePairs(settings.pairOrder === 'random' ? shufflePairs(pairs) : pairs)
-		startRound(1)
+	function handleViewScore() {
+		Materia.Engine.end()
 	}
 
 	return (
 		<main className="app">
 			<Title title={title} />
 			<div className="game-toolbar">
-				{settings.showTimer && (screen === 'playing' || screen === 'finishing' || screen === 'round-complete') && (
-					<Timer time={elapsedSeconds} />
-				)}
+				{(screen === 'playing' || screen === 'finishing' || screen === 'round-complete') && <div className="game-status">
+					{settings.showTimer && <Timer time={elapsedSeconds} />}
+					<GameCounters turns={turnsByLevel[currentRound] ?? 0} misses={missesByLevel[currentRound] ?? 0} />
+				</div>}
 				{screen === 'answers' && (
 					<>
 						<button
@@ -117,23 +112,26 @@ export default function App({ title, pairs, settings, debug = false }: AppProps)
 				<RoundBar
 					rounds={settings.levelCount}
 					currentRound={screen === 'instructions' ? 0 : currentRound}
-					roundComplete={screen === 'finishing' || screen === 'round-complete' || screen === 'answers' || screen === 'game-complete'}
+				roundComplete={screen === 'finishing' || screen === 'round-complete' || screen === 'answers' || screen === 'game-complete'}
 				/>
 			</div>
 			{screen === 'instructions' && <Instructions levelCount={settings.levelCount} levelMode={settings.levelMode} pairSelection={settings.pairSelection} mismatchHideSeconds={settings.mismatchHideSeconds} onStart={() => startRound(1)} />}
 			{(screen === 'playing' || screen === 'finishing' || screen === 'round-complete') && (
 				<GameScreen
-					key={`${currentRound}-${roundAttempt}`}
+					key={currentRound}
 					round={currentRound}
 					pairs={settings.manualLevels ? settings.manualLevels[currentRound - 1].map((index) => pairs[index]) : gamePairs}
 					pairCount={settings.pairsPerLevel[currentRound - 1]}
 					pairSelection={settings.pairSelection}
 					mismatchHideSeconds={settings.mismatchHideSeconds}
-					debug={debug && screen === 'playing'}
-					onRestartRound={() => {
-						setRoundAttempt((attempt) => attempt + 1)
-						startRound(currentRound)
-					}}
+					onTurn={() => setTurnsByLevel((current) => ({
+						...current,
+						[currentRound]: (current[currentRound] ?? 0) + 1,
+					}))}
+					onMiss={() => setMissesByLevel((current) => ({
+						...current,
+						[currentRound]: (current[currentRound] ?? 0) + 1,
+					}))}
 					onRoundMatched={handleRoundMatched}
 					onRoundReady={() => setScreen('round-complete')}
 				/>
@@ -151,7 +149,8 @@ export default function App({ title, pairs, settings, debug = false }: AppProps)
 			)}
 			{screen === 'answers' && <RoundAnswers level={currentRound} answers={roundAnswers} />}
 			{screen === 'game-complete' && (
-				<GameComplete levelTimes={levelTimes} showTimer={settings.showTimer} onPlayAgain={handlePlayAgain} />
+				<GameComplete levelTimes={levelTimes} levelTurns={levelTurns} levelMisses={levelMisses}
+					showTimer={settings.showTimer} onViewScore={handleViewScore} />
 			)}
 		</main>
 	)

@@ -104,7 +104,9 @@ const ExplicitCreator = forwardRef<CreatorHandle, ExplicitCreatorProps>(function
 			const pairIndexes = new Map(pairs.map((pair, index) => [pair.id, index]))
 			const savedLevels = levelsToSave.map((level) => level.map((id) => pairIndexes.get(id)!))
 			savedPairOrder.current = pairs.map((pair) => pair.id)
-			Materia.CreatorCore.save(title.trim(), serializeExplicitPairs(pairs, title.trim(), { showTimer, mismatchHideSeconds: autoHide ? secondsValue : null }, levelMode, savedLevels), QSET_VERSION)
+			Materia.CreatorCore.save(title.trim(), serializeExplicitPairs(pairs, title.trim(), {
+				showTimer, mismatchHideSeconds: autoHide ? secondsValue : null,
+			}, levelMode, savedLevels), QSET_VERSION)
 		},
 		onSaveComplete(qset) {
 			const savedPairs = parsePairs(qset)

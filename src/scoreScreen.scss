@@ -1,0 +1,47 @@
+* {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	font-family: Arial, sans-serif;
+	color: #263238;
+	background: #fff;
+}
+
+.score-screen {
+	max-width: 46rem;
+	margin: 0 auto;
+	padding: 1.5rem;
+}
+
+.score-screen h1 {
+	margin: 0 0 0.5rem;
+	font-size: 1.75rem;
+}
+
+.score-screen > p {
+	margin: 0 0 1.5rem;
+	line-height: 1.5;
+}
+
+.score-card {
+	padding: 1.5rem;
+	border: 2px solid #276343;
+	border-radius: 0.5rem;
+	background: #e6f2e8;
+	text-align: center;
+}
+
+.score-card h2 {
+	margin: 0;
+	font-size: 1.25rem;
+}
+
+.final-score {
+	margin: 0.5rem 0 0;
+	color: #18472f;
+	font-size: 3rem;
+	font-weight: 700;
+	line-height: 1.2;
+}

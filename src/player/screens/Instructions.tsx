@@ -14,6 +14,7 @@ export default function Instructions({ onStart, mismatchHideSeconds, levelCount,
 								: `Non-matches flip back after ${mismatchHideSeconds} ${mismatchHideSeconds === 1 ? 'second' : 'seconds'}, or when you choose another card.`}
 						</li>
 						<li>Select a card marked “Click to read more” to see its full text.</li>
+						<li>A turn is one comparison of two cards. A miss is a comparison that is not a match.</li>
 						<li>{levelCount === 1 ? 'Complete the level to finish the game.' : `Complete all ${levelCount} levels. ${levelMode === 'separate' ? 'Each level has its own set of pairs.' : pairSelection === 'random' ? 'Pairs are chosen at random for each level and may repeat.' : 'Pairs carry over from one level to the next.'}`}</li>
 						<li>There is no time or attempt limit.</li>
 					</ul>

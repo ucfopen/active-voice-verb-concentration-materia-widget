@@ -199,7 +199,7 @@ const App = forwardRef<CreatorHandle, CreatorProps>(function App({ initialTitle,
 				<button type="button" className="legacy-switch" onClick={switchToManual}>Choose pairs for each level</button>
 				{conversionError && <p className="field-error" role="alert">{conversionError}</p>}
 			</div>}
-			<p>{allowPairChanges ? 'Enter matching pairs for your game.' : 'Enter eight matching pairs.'}{settings.pairOrder === 'ordered' && settings.pairSelection === 'cumulative' ? ' This existing game keeps its original pair order.' : ''}</p>
+			{settings.pairOrder === 'ordered' && settings.pairSelection === 'cumulative' && <p>This existing game keeps its original pair order.</p>}
 			<div className="card-field title-field">
 				<label htmlFor="widget-title">Game title</label>
 				<input
